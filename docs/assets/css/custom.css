@@ -148,3 +148,10 @@ a.section-nav-next {
 .section-nav-icon-prev {
   transform: rotate(180deg);
 }
+
+/* Mermaid measures SVG geometry while rendering, before transitions finish. */
+@media (prefers-reduced-motion: reduce) {
+    svg, svg * {
+        transition: none !important;
+    }
+}

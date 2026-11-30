@@ -1,4 +1,25 @@
 {
+	"hex foldable alert": {
+		"prefix": "hex foldable alert",
+		"description": "Alerts can be folded and given custom titles. Add + after the alert type to make it foldable and expanded by default, or - to start it collapsed, then write an optional title after the marker. ",
+		"scope": "",
+		"body": [
+			"> [!TIP]- Are alerts foldable?",
+			"> Yes. Foldable alerts hide their content when collapsed."
+		]
+	},
+	"hex gallery": {
+		"prefix": "hex gallery",
+		"description": "The gallery shortcode displays a set of images and opens them in a PhotoSwipe lightbox, with full-screen viewing, previous/next navigation, captions, and keyboard support.",
+		"scope": "",
+		"body": [
+			"{{< gallery >}}",
+			"  {{< gallery-item src=\"https://picsum.photos/id/1015/1600/1200\" thumb=\"https://picsum.photos/id/1015/800/600\" width=\"1600\" height=\"1200\" caption=\"River valley\" >}}",
+			"  {{< gallery-item src=\"https://picsum.photos/id/1018/1600/1200\" thumb=\"https://picsum.photos/id/1018/800/600\" width=\"1600\" height=\"1200\" caption=\"Mountain lake\" >}}",
+			"  {{< gallery-item src=\"https://picsum.photos/id/1019/1600/1200\" thumb=\"https://picsum.photos/id/1019/800/600\" width=\"1600\" height=\"1200\" caption=\"Forest trail\" >}}",
+			"{{< /gallery >}}"
+		]
+	},
 	"hex terminology": {
 		"prefix": "hex terminology",
 		"description": "https://imfing.github.io/hextra/docs/advanced/additional-pages/#glossary",
