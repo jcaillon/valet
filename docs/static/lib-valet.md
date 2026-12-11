@@ -1,6 +1,6 @@
 # Valet functions documentation
 
-> Documentation generated for the version 0.46.95 (2026-11-24).
+> Documentation generated for the version 0.47.91 (2026-12-11).
 
 ## array::appendIfNotPresent
 
@@ -1635,6 +1635,25 @@ Inputs:
 
   (defaults to false)
 
+- `${retryCount}` _as int_:
+
+  (optional) The number of times to retry the command on failure.
+
+  (defaults to 0)
+
+- `${retryBaseDelayMilliseconds}` _as int_:
+
+  (optional) The base delay for the exponential backoff retries.
+
+  (defaults to 500)
+
+- `${retryMaxDelayMilliseconds}` _as int_:
+
+  (optional) The maximum delay for the exponential backoff retries.
+  If set to 0, there is no maximum delay.
+
+  (defaults to 0)
+
 Returns:
 
 - `${REPLY_CODE}`: The exit code of the executable.
@@ -2970,6 +2989,42 @@ Example usage:
 
 ```bash
 log::warning "This is a warning message."
+```
+
+## math::moveFloatingPoint
+
+Takes a given number and moves the floating point to the left or to the right.
+e.g. 1234567 → 1.234567
+
+Inputs:
+
+- `$1`: **number** _as int_:
+
+  the number for which to move the floating point.
+
+- `$2`: **move** _as int_:
+
+  the number of positions to move the floating point:
+  - positive value: move the floating point to the right
+  - negative value: move the floating point to the left
+
+- `${precision}` _as int_:
+
+  (optional) The max precision to keep (number of digits after the dot).
+
+  (defaults to 6)
+
+Returns:
+
+- `${REPLY}`: The new number (float).
+
+Example usage:
+
+```bash
+math::moveFloatingPoint 1234567 -6 # 1.234567
+math::moveFloatingPoint 1234567 -3 # 1234.567
+math::moveFloatingPoint 1234567 3  # 1234567000
+echo "${REPLY}"
 ```
 
 ## profiler::disable
@@ -5235,28 +5290,6 @@ time::getHumanTimeFromMicroseconds 123456789 format="%HH:%MM:%SS"
 echo "${REPLY}"
 ```
 
-## time::getMicrosecondsFromSeconds
-
-Convert seconds (float number representation) to microseconds.
-e.g. 1.234567 → 1234567
-
-Inputs:
-
-- `$1`: **seconds** _as float_:
-
-  the seconds to convert
-
-Returns:
-
-- `${REPLY}`: The microseconds (integer number).
-
-Example usage:
-
-```bash
-time::getMicrosecondsFromSeconds 1.234567
-echo "${REPLY}"
-```
-
 ## time::getProgramElapsedMicroseconds
 
 Get the elapsed time in µs since the program started.
@@ -5277,35 +5310,6 @@ echo "Human time: ${REPLY}"
 > We split the computation in seconds and milliseconds to avoid overflow on 32-bit systems.
 > The 10# forces the base 10 conversion to avoid issues with leading zeros.
 > Fun fact: this function will fail in 2038 on 32-bit systems because the number of seconds will overflow.
-
-## time::getSecondsFromMicroseconds
-
-Convert microseconds to seconds (float number representation).
-e.g. 1234567 → 1.234567
-
-Inputs:
-
-- `$1`: **microseconds** _as int_:
-
-  the microseconds to convert
-
-- `${precision}` _as string_:
-
-  (optional) The precision to get (number of digits after the dot).
-
-  (defaults to 6)
-
-Returns:
-
-- `${REPLY}`: The seconds (float number).
-
-Example usage:
-
-```bash
-time::getSecondsFromMicroseconds 1234567
-time::getSecondsFromMicroseconds 1234567 precision=3
-echo "${REPLY}"
-```
 
 ## time::getTimerMicroseconds
 
@@ -6113,4 +6117,4 @@ Parses a YAML.
 
 
 
-> Documentation generated for the version 0.46.95 (2026-11-24).
+> Documentation generated for the version 0.47.91 (2026-12-11).

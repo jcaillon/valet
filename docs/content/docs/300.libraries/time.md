@@ -75,28 +75,6 @@ time::getHumanTimeFromMicroseconds 123456789 format="%HH:%MM:%SS"
 echo "${REPLY}"
 ```
 
-## time::getMicrosecondsFromSeconds
-
-Convert seconds (float number representation) to microseconds.
-e.g. 1.234567 → 1234567
-
-Inputs:
-
-- `$1`: **seconds** _as float_:
-
-  the seconds to convert
-
-Returns:
-
-- `${REPLY}`: The microseconds (integer number).
-
-Example usage:
-
-```bash
-time::getMicrosecondsFromSeconds 1.234567
-echo "${REPLY}"
-```
-
 ## time::getProgramElapsedMicroseconds
 
 Get the elapsed time in µs since the program started.
@@ -117,35 +95,6 @@ echo "Human time: ${REPLY}"
 > We split the computation in seconds and milliseconds to avoid overflow on 32-bit systems.
 > The 10# forces the base 10 conversion to avoid issues with leading zeros.
 > Fun fact: this function will fail in 2038 on 32-bit systems because the number of seconds will overflow.
-
-## time::getSecondsFromMicroseconds
-
-Convert microseconds to seconds (float number representation).
-e.g. 1234567 → 1.234567
-
-Inputs:
-
-- `$1`: **microseconds** _as int_:
-
-  the microseconds to convert
-
-- `${precision}` _as string_:
-
-  (optional) The precision to get (number of digits after the dot).
-
-  (defaults to 6)
-
-Returns:
-
-- `${REPLY}`: The seconds (float number).
-
-Example usage:
-
-```bash
-time::getSecondsFromMicroseconds 1234567
-time::getSecondsFromMicroseconds 1234567 precision=3
-echo "${REPLY}"
-```
 
 ## time::getTimerMicroseconds
 
@@ -299,4 +248,4 @@ time::getTimerMicroseconds myTimer
 ```
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.46.95 (2026-11-24).
+> Documentation generated for the version 0.47.91 (2026-12-11).

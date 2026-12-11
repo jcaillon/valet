@@ -713,4 +713,4 @@ echo "${REPLY}"
 > - It considers escape sequence for text formatting and does not count them as visible characters.
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.46.95 (2026-11-24).
+> Documentation generated for the version 0.47.91 (2026-12-11).

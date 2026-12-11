@@ -1,6 +1,6 @@
 # Valet commands documentation
 
-> Documentation generated for the version 0.46.95 (2026-11-24).
+> Documentation generated for the version 0.47.91 (2026-12-11).
 
 ## valet bash bootstrap
 
@@ -1352,4 +1352,4 @@ valet [options] [--] [commands...]
 
   Active **verbose** mode and run the command **a-command** with the sub command **and-sub-command**.
 
-> Documentation generated for the version 0.46.95 (2026-11-24).
+> Documentation generated for the version 0.47.91 (2026-12-11).

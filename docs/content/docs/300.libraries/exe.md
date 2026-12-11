@@ -116,6 +116,25 @@ Inputs:
 
   (defaults to false)
 
+- `${retryCount}` _as int_:
+
+  (optional) The number of times to retry the command on failure.
+
+  (defaults to 0)
+
+- `${retryBaseDelayMilliseconds}` _as int_:
+
+  (optional) The base delay for the exponential backoff retries.
+
+  (defaults to 500)
+
+- `${retryMaxDelayMilliseconds}` _as int_:
+
+  (optional) The maximum delay for the exponential backoff retries.
+  If set to 0, there is no maximum delay.
+
+  (defaults to 0)
+
 Returns:
 
 - `${REPLY_CODE}`: The exit code of the executable.
@@ -151,4 +170,4 @@ exe::invoke cat --- stdin="Hello World"
 > - On linux, you can use a tmpfs directory for massive gains over subshells.
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.46.95 (2026-11-24).
+> Documentation generated for the version 0.47.91 (2026-12-11).
