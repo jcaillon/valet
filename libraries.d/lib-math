@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# author: github.com/jcaillon
+# description: This script can be sourced by commands to provide convenient functions.
+
+# ## math::moveFloatingPoint
+#
+# Takes a given number and moves the floating point to the left or to the right.
+# e.g. 1234567 → 1.234567
+#
+# - $1: **number** _as int_:
+#       the number for which to move the floating point.
+# - $2: **move** _as int_:
+#       the number of positions to move the floating point:
+#       - positive value: move the floating point to the right
+#       - negative value: move the floating point to the left
+# - ${precision} _as int_:
+#       (optional) The max precision to keep (number of digits after the dot).
+#       (defaults to 6)
+#
+# Returns:
+#
+# - ${REPLY}: The new number (float).
+#
+# ```bash
+# math::moveFloatingPoint 1234567 -6 # 1.234567
+# math::moveFloatingPoint 1234567 -3 # 1234.567
+# math::moveFloatingPoint 1234567 3  # 1234567000
+# echo "${REPLY}"
+# ```
+function math::moveFloatingPoint() {
+  local \
+    number="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    move="${2?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    precision=99 \
+    IFS=" "
+  shift 2
+  eval "local a= ${*@Q}"
+
+  local \
+    integerPart=${number%%.*} \
+    decimalPart=""
+  # clean leading zeroes from the integer part
+  integerPart="${integerPart#"${integerPart%%[^0]*}"}"
+  if [[ ${integerPart} != "${number}" ]]; then
+    decimalPart=${number#*.}
+    # clean trailing zeroes from the decimal part
+    decimalPart="${decimalPart%"${decimalPart##*[^0]}"}"
+  fi
+
+  if ((move == 0)); then
+    REPLY="${integerPart}.${decimalPart:0:precision}"
+    return 0
+  fi
+
+  local zeroes
+  if ((move > 0)); then
+    if [[ -z ${decimalPart} ]]; then
+      # no decimal, just add zeros to the right
+      printf -v zeroes "%${move}s" " "
+      REPLY="${number}${zeroes// /0}"
+      return 0
+    fi
+    if ((move >= ${#decimalPart})); then
+      # moving to the unit, we can add zeroes
+      if ((move - ${#decimalPart} > 0)); then
+        printf -v zeroes "%$((move - ${#decimalPart}))s" " "
+      else
+        zeroes=""
+      fi
+      REPLY="${integerPart}${decimalPart}${zeroes// /0}"
+      REPLY="${REPLY#"${REPLY%%[^0]*}"}"
+      return 0
+    fi
+    # we keep the decimal point
+    local newIntegerPart="${integerPart}${decimalPart:0:move}"
+    newIntegerPart="${newIntegerPart#"${newIntegerPart%%[^0]*}"}"
+    if [[ -z "${newIntegerPart}" ]]; then
+      newIntegerPart="0"
+    fi
+    local newDecimalPart="${decimalPart:move}"
+    REPLY="${newIntegerPart}.${newDecimalPart:0:precision}"
+    return 0
+  fi
+
+  local newIntegerPart newDecimalPart
+  if ((-move < ${#integerPart})); then
+    # we keep at least 1 digit from the integer part
+    newIntegerPart="${integerPart:0:move}"
+    newDecimalPart="${integerPart:${#integerPart}-${move#-}}${decimalPart}"
+  else
+    newIntegerPart="0"
+    newDecimalPart="${integerPart}${decimalPart}"
+    # add leading zeroes to the decimal part
+    if ((-move - ${#integerPart} > 0)); then
+      printf -v zeroes "%$((-move - ${#integerPart}))s" " "
+    else
+      zeroes=""
+    fi
+    newDecimalPart="${zeroes// /0}${newDecimalPart}"
+  fi
+  REPLY="${newIntegerPart}.${newDecimalPart:0:precision}"
+}

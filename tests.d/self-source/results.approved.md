@@ -31,6 +31,7 @@ source fs
 source http
 source interactive
 source list
+source math
 source profiler
 source progress
 source prompt

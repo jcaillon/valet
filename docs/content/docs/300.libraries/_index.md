@@ -110,6 +110,7 @@ You can also browse the list of available libraries and their functions here;
   {{< card link="interactive" icon="cursor-click" title="interactive" subtitle="Make your command interactive." >}}
   <!-- {{< card link="list" icon="clipboard-list" title="list" subtitle="Display lists with optional fuzzy filter." >}} -->
   {{< card link="log" icon="pencil-alt" title="log" subtitle="Logging functions." >}}
+  {{< card link="math" icon="calculator" title="math" subtitle="Mathematical functions." >}}
   {{< card link="profiler" icon="finger-print" title="profiler" subtitle="Enable and disable the bash profiler." >}}
   {{< card link="progress" icon="dots-horizontal" title="progress" subtitle="Display a progress bar or a spinner." >}}
   <!-- {{< card link="prompt" icon="chevron-right" title="prompt" subtitle="Prompt the user for input." >}} -->

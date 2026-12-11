@@ -18,6 +18,8 @@ source fs
 source time
 # shellcheck source=../libraries.d/lib-variable
 source variable
+# shellcheck source=../libraries.d/lib-assert
+source assert
 
 #===============================================================
 # >>> command: self test

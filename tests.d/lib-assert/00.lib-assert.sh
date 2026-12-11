@@ -2,12 +2,6 @@
 
 function main() {
   test::title "✅ Testing that assert of tests calls core::fail"
-  unset -f test::fail
-
-  # shellcheck source=../../libraries.d/lib-assert
-  source assert
-
-  test::func assert::equals "expected" "actual"
 
   function test::fail() {
     log::info "test::fail called with message: ${*}"

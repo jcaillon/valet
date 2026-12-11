@@ -285,7 +285,7 @@ function time::logTimerElapsedTime() {
 #
 # - $1: **microseconds** _as int_:
 #       the microseconds to convert
-# - ${precision} _as string_:
+# - ${precision} _as int_:
 #       (optional) The precision to get (number of digits after the dot).
 #       (defaults to 6)
 #

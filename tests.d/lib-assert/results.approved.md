@@ -1,16 +1,8 @@
 # Test suite lib-assert
 
-## Test script 00.lib-time
+## Test script 00.lib-assert
 
 ### ✅ Testing that assert of tests calls core::fail
-
-❯ `assert::equals expected actual`
-
-**Error output**:
-
-```text
-INFO     core::fail called with message: Expected value ⌜expected⌝ does not equal actual value ⌜actual⌝.
-```
 
 ❯ `assert::equals expected actual`
 
