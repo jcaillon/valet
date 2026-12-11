@@ -8,6 +8,8 @@ source terminal
 source coproc
 # shellcheck source=lib-time
 source time
+# shellcheck source=lib-math
+source math
 
 # shellcheck disable=SC2317
 function tui::test() {
@@ -52,12 +54,8 @@ function tui::startMainLoop() {
     _TUI_TRACK_ALL_MOUSE_EVENTS="${trackAllMouseEvents}" \
     _TUI_KEY_BINDINGS_PREFIX="${keyBindingsPrefix}"
 
-  time::getMicrosecondsFromSeconds "${tickDelay}"
+  math::moveFloatingPoint "${tickDelay}" 6 precision=0
   local tickDelayMicroseconds="${REPLY}"
-
-  # take ~52% for the read delay to ensure we do not miss the tick
-  time::getSecondsFromMicroseconds $((tickDelayMicroseconds * 52 / 100))
-  local readDelay="${REPLY}"
 
   time::getProgramElapsedMicroseconds
   local lastTickTime="${REPLY}"
@@ -98,10 +96,10 @@ function tui::startMainLoop() {
 
     time::getProgramElapsedMicroseconds
     readDelayInMicroseconds=$((tickDelayMicroseconds - (REPLY - lastTickTime)))
-    while (( REPLY - lastTickTime <= tickDelayMicroseconds )); do
+    while ((REPLY - lastTickTime <= tickDelayMicroseconds)); do
       readDelayInMicroseconds=$((readDelayInMicroseconds - (REPLY - lastTickTime)))
 
-      time::getSecondsFromMicroseconds ${readDelayInMicroseconds}
+      tui_getSecondsFromMicroseconds ${readDelayInMicroseconds}
 
       # read the key pressed from the key press listener coproc
       if coproc::receiveMessageWithTimeOut KEY_PRESS_LISTENER "${REPLY}"; then
@@ -300,4 +298,41 @@ function tui_keyPressListener_parseMouseEvent() {
   mouseEventDecoded+="${mouseEventEncoded#*;}"
 
   printf "\0%s%s\0" "${_TUI_KEY_BINDINGS_PREFIX}" "${mouseEventDecoded}"
+}
+
+# ## tui_getSecondsFromMicroseconds (private)
+#
+# Convert microseconds to seconds (float number representation).
+# e.g. 1234567 → 1.234567
+#
+# - $1: **microseconds** _as int_:
+#       the microseconds to convert
+# - ${precision} _as int_:
+#       (optional) The precision to get (number of digits after the dot).
+#       (defaults to 6)
+#
+# Returns:
+#
+# - ${REPLY}: The seconds (float number).
+#
+# ```bash
+# tui_getSecondsFromMicroseconds 1234567
+# tui_getSecondsFromMicroseconds 1234567 precision=3
+# echo "${REPLY}"
+# ```
+function tui_getSecondsFromMicroseconds() {
+  local \
+    microseconds="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    precision=6 \
+    IFS=" "
+  shift 1
+  eval "local a= ${*@Q}"
+
+  if [[ ${#microseconds} -gt 6 ]]; then
+    local ms="${microseconds:${#microseconds}-6}"
+    REPLY="${microseconds:0:${#microseconds}-6}.${ms:0:${precision}}"
+  else
+    printf -v REPLY "%06d" "${microseconds}"
+    printf -v REPLY "0.%s" "${REPLY:0:${precision}}"
+  fi
 }

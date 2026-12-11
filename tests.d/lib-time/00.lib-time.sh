@@ -5,8 +5,6 @@ source time
 
 function main() {
   test_time::isSpamming
-  test_time::getMicrosecondsFromSeconds
-  test_time::getSecondsFromMicroseconds
   test_time::startTimer
   test_time::getDate
   test_time::getHumanTimeFromMicroseconds
@@ -41,26 +39,6 @@ function test_time::isSpamming() {
   }
   test_time::isSpamming_sub
   test_time::isSpamming_sub2
-}
-
-function test_time::getMicrosecondsFromSeconds() {
-  test::title "✅ Testing time::getMicrosecondsFromSeconds function"
-
-  test::func time::getMicrosecondsFromSeconds 987
-  test::func time::getMicrosecondsFromSeconds 1.5
-  test::func time::getMicrosecondsFromSeconds 1.234567
-  test::func time::getMicrosecondsFromSeconds 33.00405
-  test::func time::getMicrosecondsFromSeconds 1234567890.123456
-}
-
-function test_time::getSecondsFromMicroseconds() {
-  test::title "✅ Testing time::getSecondsFromMicroseconds function"
-
-  test::func time::getSecondsFromMicroseconds 1
-  test::func time::getSecondsFromMicroseconds 1000 precision=3
-  test::func time::getSecondsFromMicroseconds 1234567890
-  test::func time::getSecondsFromMicroseconds 1234567890 precision=3
-  test::func time::getSecondsFromMicroseconds 1234567890 precision=6
 }
 
 function test_time::startTimer() {

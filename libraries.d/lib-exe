@@ -220,7 +220,7 @@ function exe::invoke() {
     fi
 
     time::getProgramElapsedMicroseconds
-    time::getSecondsFromMicroseconds "$((REPLY - timerStart))" precision=3
+    math::moveFloatingPoint "$((REPLY - timerStart))" -6 precision=3
 
     debugMessage="The command ${executable} ended with exit code ${exitCode} in ${REPLY}s."
 

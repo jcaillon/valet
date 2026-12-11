@@ -869,16 +869,14 @@ function log::parseLogPattern() {
       ;;
     elapsedTime)
       printfFormat="%${formatSpecifier:-"-7s"}"
-      # shellcheck disable=SC1091
-      source time
-      REPLY4+=$'\n'"local REPLY; time::getProgramElapsedMicroseconds; time::getSecondsFromMicroseconds \"\${REPLY}\" precision=3; local loggedElapsedTime=\"\${REPLY}s\""
+      include time math
+      REPLY4+=$'\n'"local REPLY; time::getProgramElapsedMicroseconds; math::moveFloatingPoint \"\${REPLY}\" -6 precision=3; local loggedElapsedTime=\"\${REPLY}s\""
       log_setPrintfArgumentFromFormat "loggedElapsedTime"
       ;;
     elapsedTimeSinceLastLog)
       printfFormat="%${formatSpecifier:-"-7s"}"
-      # shellcheck disable=SC1091
-      source time
-      REPLY4+=$'\n'"local REPLY; time::getProgramElapsedMicroseconds; local -i currentTime=\${REPLY}; _LOG_ELAPSED_TIME=\$(( currentTime - \${_LOG_ELAPSED_TIME:-0} )); time::getSecondsFromMicroseconds \"\${_LOG_ELAPSED_TIME}\" precision=3; local loggedElapsedTimeSinceLastLog=\"\${REPLY}s\"; _LOG_ELAPSED_TIME=\${currentTime}"
+      include time math
+      REPLY4+=$'\n'"local REPLY; time::getProgramElapsedMicroseconds; local -i currentTime=\${REPLY}; _LOG_ELAPSED_TIME=\$(( currentTime - \${_LOG_ELAPSED_TIME:-0} )); math::moveFloatingPoint \"\${_LOG_ELAPSED_TIME}\" -6 precision=3; local loggedElapsedTimeSinceLastLog=\"\${REPLY}s\"; _LOG_ELAPSED_TIME=\${currentTime}"
       log_setPrintfArgumentFromFormat "loggedElapsedTimeSinceLastLog"
       ;;
     wrapPadding)

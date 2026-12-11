@@ -53,6 +53,7 @@ function test_math::moveFloatingPoint() {
 
   # test precision
   test_assertMoveFloatingPointResult 1.23456789 0 1.234 precision=3
+  test_assertMoveFloatingPointResult 1.23456789 1 12 precision=0
   test_assertMoveFloatingPointResult 12 2 1200 precision=0
   test_assertMoveFloatingPointResult 0.12 4 1200 precision=0
   test_assertMoveFloatingPointResult 1.23456789 2 123.456 precision=3

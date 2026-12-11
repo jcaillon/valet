@@ -658,8 +658,8 @@ REPLY2='"${levelColor:-}" "${level:0:7}" "[39m" " " "${messageToPrintInLog:-}" 
 " "${GLOBAL_LOG_WRAP_PADDING}" "[90m" "[" "${loggedElapsedTime:0:7}" "] [" "${loggedElapsedTimeSinceLastLog:0:7}" "] in [" "${sourceFile:0:10}" "]" "[39m" '
 REPLY3='8'
 REPLY4='
-local REPLY; time::getProgramElapsedMicroseconds; time::getSecondsFromMicroseconds "${REPLY}" precision=3; local loggedElapsedTime="${REPLY}s"
-local REPLY; time::getProgramElapsedMicroseconds; local -i currentTime=${REPLY}; _LOG_ELAPSED_TIME=$(( currentTime - ${_LOG_ELAPSED_TIME:-0} )); time::getSecondsFromMicroseconds "${_LOG_ELAPSED_TIME}" precision=3; local loggedElapsedTimeSinceLastLog="${REPLY}s"; _LOG_ELAPSED_TIME=${currentTime}
+local REPLY; time::getProgramElapsedMicroseconds; math::moveFloatingPoint "${REPLY}" -6 precision=3; local loggedElapsedTime="${REPLY}s"
+local REPLY; time::getProgramElapsedMicroseconds; local -i currentTime=${REPLY}; _LOG_ELAPSED_TIME=$(( currentTime - ${_LOG_ELAPSED_TIME:-0} )); math::moveFloatingPoint "${_LOG_ELAPSED_TIME}" -6 precision=3; local loggedElapsedTimeSinceLastLog="${REPLY}s"; _LOG_ELAPSED_TIME=${currentTime}
 local sourceFile="${BASH_SOURCE[1]:-shell}"
 sourceFile="${sourceFile##*/}"'
 ```
@@ -702,8 +702,8 @@ local lineNumber="${BASH_LINENO[0]:-0}"
 local sourcePath="${BASH_SOURCE[1]:-shell}"
 local sourceFile="${BASH_SOURCE[1]:-shell}"
 sourceFile="${sourceFile##*/}"
-local REPLY; time::getProgramElapsedMicroseconds; time::getSecondsFromMicroseconds "${REPLY}" precision=3; local loggedElapsedTime="${REPLY}s"
-local REPLY; time::getProgramElapsedMicroseconds; local -i currentTime=${REPLY}; _LOG_ELAPSED_TIME=$(( currentTime - ${_LOG_ELAPSED_TIME:-0} )); time::getSecondsFromMicroseconds "${_LOG_ELAPSED_TIME}" precision=3; local loggedElapsedTimeSinceLastLog="${REPLY}s"; _LOG_ELAPSED_TIME=${currentTime}'
+local REPLY; time::getProgramElapsedMicroseconds; math::moveFloatingPoint "${REPLY}" -6 precision=3; local loggedElapsedTime="${REPLY}s"
+local REPLY; time::getProgramElapsedMicroseconds; local -i currentTime=${REPLY}; _LOG_ELAPSED_TIME=$(( currentTime - ${_LOG_ELAPSED_TIME:-0} )); math::moveFloatingPoint "${_LOG_ELAPSED_TIME}" -6 precision=3; local loggedElapsedTimeSinceLastLog="${REPLY}s"; _LOG_ELAPSED_TIME=${currentTime}'
 ```
 
 ## Test script 01.log-level

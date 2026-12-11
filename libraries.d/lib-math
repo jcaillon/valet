@@ -48,7 +48,11 @@ function math::moveFloatingPoint() {
   fi
 
   if ((move == 0)); then
-    REPLY="${integerPart}.${decimalPart:0:precision}"
+    if ((precision == 0)); then
+      REPLY="${integerPart}"
+    else
+      REPLY="${integerPart}.${decimalPart:0:precision}"
+    fi
     return 0
   fi
 
@@ -78,7 +82,11 @@ function math::moveFloatingPoint() {
       newIntegerPart="0"
     fi
     local newDecimalPart="${decimalPart:move}"
-    REPLY="${newIntegerPart}.${newDecimalPart:0:precision}"
+    if ((precision == 0)); then
+      REPLY="${newIntegerPart}"
+    else
+      REPLY="${newIntegerPart}.${newDecimalPart:0:precision}"
+    fi
     return 0
   fi
 
@@ -98,5 +106,9 @@ function math::moveFloatingPoint() {
     fi
     newDecimalPart="${zeroes// /0}${newDecimalPart}"
   fi
-  REPLY="${newIntegerPart}.${newDecimalPart:0:precision}"
+  if ((precision == 0)); then
+    REPLY="${newIntegerPart}"
+  else
+    REPLY="${newIntegerPart}.${newDecimalPart:0:precision}"
+  fi
 }
