@@ -4,6 +4,8 @@
 source exe
 # shellcheck source=../../libraries.d/lib-fs
 source fs
+# shellcheck source=../../libraries.d/lib-bash
+source bash
 
 function main() {
   test::markdown "For these tests, we will use a special command \`fake\` defined as such:"
@@ -88,6 +90,23 @@ function test_exe::invoke() {
   if [[ ${REPLY} != *$'\r'* || ${REPLY2} != *$'\r'* ]]; then
     test::fail "exe::invoke did not keep Windows CR characters in the output on windows."
   fi
+
+  test::markdown "retry 3 times, succeed the fourth time"
+  RETRY_COUNT=0
+  test::func test::func exe::invoke fake --retry 3 --- retryCount=3
+
+  test::markdown "retry 6 times with log at debug level, succeed at the end"
+  RETRY_COUNT=0
+  log::setLevel debug silent=true
+  test::func test::func exe::invoke fake --retry 6 --- retryCount=6 retryBaseDelayMilliseconds=100 retryMaxDelayMilliseconds=1000
+
+  test::markdown "retry 1 times with log at trace level, succeed at the end"
+  RETRY_COUNT=0
+  log::setLevel trace silent=true
+  test::func test::func exe::invoke fake --retry 1 --- retryCount=1
+
+  log::setLevel info
+
 }
 
 function fake() {
@@ -110,11 +129,23 @@ function fake() {
     echo "ERROR: returning error from fake" 1>&2
     return 1
   fi
+
+  if [[ ${1:-} == "--retry" ]]; then
+    if ((RETRY_COUNT < ${2})); then
+      RETRY_COUNT=$((RETRY_COUNT + 1))
+      echo "ERROR: retrying fake command, attempt ${RETRY_COUNT}" 1>&2
+      return 1
+    fi
+  fi
 }
 
 function fakeWindows() {
   printf "Line 1 with Windows CR\r\nLine 2 with Windows CR\r\n"
   printf "Error line 1 with Windows CR\r\nError line 2 with Windows CR\r\n" 1>&2
+}
+
+function bash::sleep() {
+  log::debug "🙈 mocking sleep with arguments: $*"
 }
 
 main

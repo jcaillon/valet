@@ -8,6 +8,10 @@ source fs
 source time
 # shellcheck source=lib-system
 source system
+# shellcheck source=lib-math
+source math
+# shellcheck source=lib-bash
+source bash
 
 # ## exe::invoke
 #
@@ -75,6 +79,16 @@ source system
 #       (optional) If set to true, the function will not remove Windows
 #       carriage return characters (\r) from the stdout and stderr.
 #       (defaults to false)
+# - ${retryCount} _as int_:
+#       (optional) The number of times to retry the command on failure.
+#       (defaults to 0)
+# - ${retryBaseDelayMilliseconds} _as int_:
+#       (optional) The base delay for the exponential backoff retries.
+#       (defaults to 500)
+# - ${retryMaxDelayMilliseconds} _as int_:
+#       (optional) The maximum delay for the exponential backoff retries.
+#       If set to 0, there is no maximum delay.
+#       (defaults to 0)
 #
 # Returns:
 #
@@ -122,7 +136,10 @@ function exe::invoke() {
     appendRedirect=false \
     groupRedirect=false \
     noRedirection=false \
-    keepWindowsCr=false
+    keepWindowsCr=false \
+    retryCount=0 \
+    retryBaseDelayMilliseconds=500 \
+    retryMaxDelayMilliseconds=0
   shift 1
   core::parseFunctionOptions "${@}"
   eval "${REPLY}"
@@ -188,31 +205,75 @@ function exe::invoke() {
     log::debug "Executing the command ${executable}."
   fi
 
-  time::getProgramElapsedMicroseconds
-  local timerStart="${REPLY}"
+  local debugMessage
+  local -i retryNumber timerStart exitCode delay
+  for ((retryNumber = 0; retryNumber <= retryCount; retryNumber++)); do
 
-  # execute the program
-  local exitCode
-  if eval "${toEval}"; then
-    exitCode=0
-  else
-    exitCode=${?}
-  fi
+    time::getProgramElapsedMicroseconds
+    timerStart="${REPLY}"
 
-  time::getProgramElapsedMicroseconds
-  local -i elapsed=$((REPLY - timerStart))
-  time::getSecondsFromMicroseconds "${elapsed}" precision=3
-
-  local debugMessage="The command ${executable} ended with exit code ${exitCode} in ${REPLY}s."
-
-  # if the error code is acceptable, then we set it to 0
-  if [[ ${exitCode} -ne 0 && ,${acceptableCodes}, == *",${exitCode},"* ]]; then
-    exitCode=0
-    log::trace "The error code ${exitCode} is acceptable and has been reset to 0."
-  else
-    if [[ ${exitCode} -ne 0 && -n ${failMessage} ]]; then
-      debugMessage+=$'\n'"${failMessage}"
+    # execute the program
+    if eval "${toEval}"; then
+      exitCode=0
+    else
+      exitCode=${?}
     fi
+
+    time::getProgramElapsedMicroseconds
+    time::getSecondsFromMicroseconds "$((REPLY - timerStart))" precision=3
+
+    debugMessage="The command ${executable} ended with exit code ${exitCode} in ${REPLY}s."
+
+    # if the error code is acceptable, then we set it to 0
+    if [[ ${exitCode} -ne 0 && ,${acceptableCodes}, == *",${exitCode},"* ]]; then
+      exitCode=0
+      log::trace "The error code ${exitCode} is acceptable and has been reset to 0."
+    fi
+
+    if ((exitCode == 0)); then
+      break
+    fi
+
+    # if not the last retry
+    if ((retryNumber < retryCount)); then
+      if log::isDebugEnabled; then
+        # print std out
+        if [[ -s "${stdoutPath}" ]]; then
+          log::errorTrace "${executable^} standard output stream:"
+          log::printFile "${stdoutPath}" maxLines=99
+        else
+          log::errorTrace "${executable^} had no standard output stream."
+        fi
+
+        # print stderr
+        if [[ -s "${stderrPath}" ]]; then
+          log::errorTrace "${executable^} standard error stream:"
+          log::printFile "${stderrPath}" maxLines=99
+        else
+          log::errorTrace "${executable^} had no standard error stream."
+        fi
+      fi
+      if [[ ${isTraceEnabled} == "true" ]]; then
+        log::errorTrace "${executable^} standard output stream:"
+        log::saveFile "${stdoutPath}" suffix="${executable}-try${retryNumber}-stdout"
+        log::errorTrace "${executable^} error output stream:"
+        log::saveFile "${stderrPath}" suffix="${executable}-try${retryNumber}-stderr"
+      fi
+      log::errorTrace "${debugMessage}"$'\n'"Retrying command ${executable} (attempt $((retryNumber + 1))/${retryCount}) after failure with exit code ${exitCode}."
+
+      # backoff
+      delay=$((retryBaseDelayMilliseconds * 2 ** retryNumber))
+      if ((retryMaxDelayMilliseconds > 0 && delay > retryMaxDelayMilliseconds)); then
+        delay=${retryMaxDelayMilliseconds}
+      fi
+
+      math::moveFloatingPoint "${delay}" -3 precision=3
+      bash::sleep "${REPLY}"
+    fi
+  done
+
+  if [[ ${exitCode} -ne 0 && -n ${failMessage} ]]; then
+    debugMessage+=$'\n'"${failMessage}"
   fi
 
   local \

@@ -25,6 +25,13 @@ fake ()
     if [[ $* == *"--error"* ]]; then
         echo "ERROR: returning error from fake" 1>&2;
         return 1;
+    fi;
+    if [[ ${1:-} == "--retry" ]]; then
+        if ((RETRY_COUNT < ${2})); then
+            RETRY_COUNT=$((RETRY_COUNT + 1));
+            echo "ERROR: retrying fake command, attempt ${RETRY_COUNT}" 1>&2;
+            return 1;
+        fi;
     fi
 }
 ```
@@ -344,4 +351,148 @@ REPLY2=''
 Auto clean CR on windows.
 
 Keep CR on windows.
+
+retry 3 times, succeed the fourth time
+
+❯ `test::func exe::invoke fake --retry 3 --- retryCount=3`
+
+❯ `exe::invoke fake --retry 3 --- retryCount=3`
+
+**Error output**:
+
+```text
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 1/3) after failure with exit code 1.
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 2/3) after failure with exit code 1.
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 3/3) after failure with exit code 1.
+```
+
+Returned variables:
+
+```text
+REPLY_CODE='0'
+REPLY='🙈 mocking fake --retry 3
+'
+REPLY2='INFO: log line from fake mock to stderr
+'
+```
+
+retry 6 times with log at debug level, succeed at the end
+
+❯ `test::func exe::invoke fake --retry 6 --- retryCount=6 retryBaseDelayMilliseconds=100 retryMaxDelayMilliseconds=1000`
+
+❯ `exe::invoke fake --retry 6 --- retryCount=6 retryBaseDelayMilliseconds=100 retryMaxDelayMilliseconds=1000`
+
+**Error output**:
+
+```text
+DEBUG    Executing the command fake.
+TRACE    Fake standard output stream:
+   1 ░ 🙈 mocking fake --retry 6
+TRACE    Fake standard error stream:
+   1 ░ INFO: log line from fake mock to stderr
+   2 ░ ERROR: retrying fake command, attempt 1
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 1/6) after failure with exit code 1.
+DEBUG    🙈 mocking sleep with arguments: 0.100
+TRACE    Fake standard output stream:
+   1 ░ 🙈 mocking fake --retry 6
+TRACE    Fake standard error stream:
+   1 ░ INFO: log line from fake mock to stderr
+   2 ░ ERROR: retrying fake command, attempt 2
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 2/6) after failure with exit code 1.
+DEBUG    🙈 mocking sleep with arguments: 0.200
+TRACE    Fake standard output stream:
+   1 ░ 🙈 mocking fake --retry 6
+TRACE    Fake standard error stream:
+   1 ░ INFO: log line from fake mock to stderr
+   2 ░ ERROR: retrying fake command, attempt 3
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 3/6) after failure with exit code 1.
+DEBUG    🙈 mocking sleep with arguments: 0.400
+TRACE    Fake standard output stream:
+   1 ░ 🙈 mocking fake --retry 6
+TRACE    Fake standard error stream:
+   1 ░ INFO: log line from fake mock to stderr
+   2 ░ ERROR: retrying fake command, attempt 4
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 4/6) after failure with exit code 1.
+DEBUG    🙈 mocking sleep with arguments: 0.800
+TRACE    Fake standard output stream:
+   1 ░ 🙈 mocking fake --retry 6
+TRACE    Fake standard error stream:
+   1 ░ INFO: log line from fake mock to stderr
+   2 ░ ERROR: retrying fake command, attempt 5
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 5/6) after failure with exit code 1.
+DEBUG    🙈 mocking sleep with arguments: 1.000
+TRACE    Fake standard output stream:
+   1 ░ 🙈 mocking fake --retry 6
+TRACE    Fake standard error stream:
+   1 ░ INFO: log line from fake mock to stderr
+   2 ░ ERROR: retrying fake command, attempt 6
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 6/6) after failure with exit code 1.
+DEBUG    🙈 mocking sleep with arguments: 1.000
+DEBUG    The command fake ended with exit code 0 in 1.000s.
+```
+
+Returned variables:
+
+```text
+REPLY_CODE='0'
+REPLY='🙈 mocking fake --retry 6
+'
+REPLY2='INFO: log line from fake mock to stderr
+'
+```
+
+retry 1 times with log at trace level, succeed at the end
+
+❯ `test::func exe::invoke fake --retry 1 --- retryCount=1`
+
+❯ `exe::invoke fake --retry 1 --- retryCount=1`
+
+**Error output**:
+
+```text
+TRACE    Executing the command fake with arguments: 
+--retry 1
+TRACE    The command will be executed as:
+"fake" "${@}" 1>"/tmp/valet-stdout.f" 2>"/tmp/valet-stderr.f"
+TRACE    Options: noFail=false, warnOnFailure=false, acceptableCodes=0, replyPathOnly=false
+TRACE    No standard input.
+TRACE    Fake standard output stream:
+   1 ░ 🙈 mocking fake --retry 1
+TRACE    Fake standard error stream:
+   1 ░ INFO: log line from fake mock to stderr
+   2 ░ ERROR: retrying fake command, attempt 1
+TRACE    Fake standard output stream:
+/tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--fake-try0-stdout
+TRACE    Fake error output stream:
+/tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--fake-try0-stderr
+TRACE    The command fake ended with exit code 1 in 1.000s.
+Retrying command fake (attempt 1/1) after failure with exit code 1.
+DEBUG    🙈 mocking sleep with arguments: 0.500
+TRACE    Fake standard output stream:
+/tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--fake-stdout
+   1 ░ 🙈 mocking fake --retry 1
+TRACE    Fake standard error stream:
+/tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--fake-stderr
+   1 ░ INFO: log line from fake mock to stderr
+DEBUG    The command fake ended with exit code 0 in 1.000s.
+```
+
+Returned variables:
+
+```text
+REPLY_CODE='0'
+REPLY='🙈 mocking fake --retry 1
+'
+REPLY2='INFO: log line from fake mock to stderr
+'
+```
 
