@@ -152,9 +152,7 @@ fi
 
 # Source the startup file
 if [[ -f ${GLOBAL_STARTUP_FILE} ]]; then
-  GLOBAL_ON_EXIT_MESSAGE="Error sourcing the startup file ⌜${GLOBAL_STARTUP_FILE}⌝."$'\n'"Check the file for error and try again, or delete the file to discard your config."
-  builtin source "${GLOBAL_STARTUP_FILE}"
-  unset -v GLOBAL_ON_EXIT_MESSAGE
+  core::sourceScriptWithApproval "${GLOBAL_STARTUP_FILE}"
 fi
 
 # Source the env script

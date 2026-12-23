@@ -29,10 +29,6 @@ function extensions::getHead() {
   fi
 
   exe::invoke command git -C "${extensionDirectory}" rev-parse HEAD
-  if ((REPLY_CODE != 0)); then
-    REPLY=""
-    return 0
-  fi
   string::trimAll REPLY
 }
 

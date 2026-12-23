@@ -669,11 +669,19 @@ function core::setShellOptions() {
 function core::sourceScriptWithApproval() {
   local scriptName="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}"
   local scriptPath="${PWD}/${scriptName}"
+
+  # avoid infinite loops (calling a valet command inside the sourced script)
+  if [[ ${_CORE_SOURCING_SCRIPT:-} == "true" ]]; then
+    return 0
+  fi
+
   if [[ -f "${scriptPath}" ]]; then
     #TODO: add yes/no/always/never prompt
     # shellcheck disable=SC2034
     GLOBAL_ON_EXIT_MESSAGE="Error sourcing the ${scriptName} file ⌜${scriptPath}⌝."$'\n'"Check the file for error and try again."
+    export _CORE_SOURCING_SCRIPT=true
+
     builtin source "${scriptPath}"
-    unset -v GLOBAL_ON_EXIT_MESSAGE
+    unset -v GLOBAL_ON_EXIT_MESSAGE _CORE_SOURCING_SCRIPT
   fi
 }

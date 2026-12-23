@@ -44,13 +44,12 @@ Returned code: `1`
 **Error output**:
 
 ```text
-/tmp/valet.valet.d/startup: line 1: 1/0: division by 0 (error token is "0")
-CMDERR   Error code ⌜1⌝ for the command:
-╭ builtin source "${GLOBAL_STARTUP_FILE}"
-├─ in source() at $GLOBAL_INSTALLATION_DIRECTORY/libraries.d/main:xxx
-╰─ in main() at valet:xxx
-ERROR    Error sourcing the startup file ⌜/tmp/valet.valet.d/startup⌝.
-Check the file for error and try again, or delete the file to discard your config.
+WARNING  Entering interactive mode for the function ⌜selfMock1⌝. But this is not yet implemented.
+FAIL     Expecting ⌜1⌝ argument(s) but got ⌜0⌝.
+Use ⌜valet self mock1 --help⌝ to get help.
+
+Usage:
+valet [global options] self mock1 [options] [--] <action>
 ```
 
 ### ✅ Testing the bad .env
