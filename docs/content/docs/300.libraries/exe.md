@@ -137,9 +137,9 @@ Inputs:
 
 Returns:
 
-- `${REPLY_CODE}`: The exit code of the executable.
-- `${REPLY}`: The content of stdout (or file path to stdout if `replyPathOnly=true`).
-- `${REPLY2}`: The content of stderr (or file path to stdout if `replyPathOnly=true`).
+- `${REPLY_CODE}`: The exit code of the executable - only if noFail is true.
+- `${REPLY}`: The content of stdout (or file path to stdout if `replyPathOnly=true`) - only if noFail is true.
+- `${REPLY2}`: The content of stderr (or file path to stdout if `replyPathOnly=true`) - only if noFail is true.
 
 Example usage:
 
@@ -170,4 +170,4 @@ exe::invoke cat --- stdin="Hello World"
 > - On linux, you can use a tmpfs directory for massive gains over subshells.
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.47.91 (2026-12-11).
+> Documentation generated for the version 0.48.70 (2026-12-28).

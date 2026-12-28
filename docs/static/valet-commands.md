@@ -1,6 +1,6 @@
 # Valet commands documentation
 
-> Documentation generated for the version 0.47.91 (2026-12-11).
+> Documentation generated for the version 0.48.70 (2026-12-28).
 
 ## valet bash bootstrap
 
@@ -1150,6 +1150,10 @@ valet [options] [--] [commands...]
 
   Clean up the system.
 
+- `decrypt-secrets`
+
+  Decrypt secrets using sops and output them to be evaluated as environment variables
+
 - `extension2`
 
   Do nothing.
@@ -1352,4 +1356,4 @@ valet [options] [--] [commands...]
 
   Active **verbose** mode and run the command **a-command** with the sub command **and-sub-command**.
 
-> Documentation generated for the version 0.47.91 (2026-12-11).
+> Documentation generated for the version 0.48.70 (2026-12-28).

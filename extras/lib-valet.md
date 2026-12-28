@@ -1,6 +1,6 @@
 # Valet functions documentation
 
-> Documentation generated for the version 0.47.91 (2026-12-11).
+> Documentation generated for the version 0.48.70 (2026-12-28).
 
 ## array::appendIfNotPresent
 
@@ -1414,9 +1414,10 @@ Inputs:
 
   (defaults to "")
 
-- `${failOnError}` _as bool_:
+- `${noFail}` _as bool_:
 
-  (optional) true/false to indicate if the function should fail in case the execution fails
+  (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+  in case the execution fails. By default, if the execution fails, the script will exit.
 
   (defaults to false)
 
@@ -1426,10 +1427,16 @@ Inputs:
 
   (defaults to 200,201,202,204,301,304,308)
 
+- `${failMessage}` _as string_:
+
+  (optional) The message to display on failure.
+
+  (defaults to "")
+
 Returns:
 
 - `${REPLY_CODE}`:
-  - 0 if the http status code is acceptable
+  - 0 if curl succeeds and the http status code is acceptable
   - 1 otherwise
 - `${REPLY}`: the path to the file where the content was saved
 - `${REPLY2}`: the content of curl stderr
@@ -1439,7 +1446,7 @@ Example usage:
 
 ```bash
 curl::download https://example.com --- output=/filePath
-curl::download https://example2.com -H "header: value" --- failOnError=true acceptableCodes=200,201 output=/filePath
+curl::download https://example2.com -H "header: value" --- noFail=true acceptableCodes=200,201 output=/filePath
 echo "The curl command ended with exit code ⌜${REPLY_CODE}⌝, the http return code was ⌜${REPLY2}⌝: ${REPLY}"
 ```
 
@@ -1459,9 +1466,10 @@ Inputs:
 
   options for curl
 
-- `${failOnError}` _as bool_:
+- `${noFail}` _as bool_:
 
-  (optional) true/false to indicate if the function should fail in case the execution fails
+  (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+  in case the execution fails. By default, if the execution fails, the script will exit.
 
   (defaults to false)
 
@@ -1471,10 +1479,16 @@ Inputs:
 
   (defaults to 200,201,202,204,301,304,308)
 
+- `${failMessage}` _as string_:
+
+  (optional) The message to display on failure.
+
+  (defaults to "")
+
 Returns:
 
 - `${REPLY_CODE}`:
-  - 0 if the http status code is acceptable
+  - 0 if curl succeeds and the http status code is acceptable
   - 1 otherwise
 - `${REPLY}`: the content of the request
 - `${REPLY2}`: the content of curl stderr
@@ -1484,7 +1498,7 @@ Example usage:
 
 ```bash
 curl::request https://example.com
-curl::request https://example.com -X POST -H 'Authorization: token' --- failOnError=true
+curl::request https://example.com -X POST -H 'Authorization: token' --- noFail=true
 echo "The curl command ended with exit code ⌜${REPLY_CODE}⌝, the http return code was ⌜${REPLY2}⌝: ${REPLY}"
 ```
 
@@ -1656,9 +1670,9 @@ Inputs:
 
 Returns:
 
-- `${REPLY_CODE}`: The exit code of the executable.
-- `${REPLY}`: The content of stdout (or file path to stdout if `replyPathOnly=true`).
-- `${REPLY2}`: The content of stderr (or file path to stdout if `replyPathOnly=true`).
+- `${REPLY_CODE}`: The exit code of the executable - only if noFail is true.
+- `${REPLY}`: The content of stdout (or file path to stdout if `replyPathOnly=true`) - only if noFail is true.
+- `${REPLY2}`: The content of stderr (or file path to stdout if `replyPathOnly=true`) - only if noFail is true.
 
 Example usage:
 
@@ -2320,9 +2334,10 @@ Inputs:
 
   The URL to request. Can be http or https but it will only send a request to port 80 anyway.
 
-- `${failOnError}` _as bool_:
+- `${noFail}` _as bool_:
 
-  (optional) If true, the function will use core::fail if the HTTP status code is not acceptable.
+  (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+  in case the execution fails. By default, if the execution fails, the script will exit.
 
   (defaults to false)
 
@@ -2363,7 +2378,7 @@ Example usage:
 
 ```bash
 VALET_CONFIG_ENABLE_INSECURE_WEB_REQUESTS=true
-http::request GET http://example.com failOnError=true acceptableCodes=200,201 followRedirection=true
+http::request GET http://example.com noFail=true acceptableCodes=200,201 followRedirection=true
 http::request GET https://api.ip2location.io/ output=test.json
 http::request GET http://httpbin.org/get
 echo "Returns HTTP code was ${REPLY3}, response:"$'\n'"${REPLY2}"$'\n'"${REPLY}"
@@ -2552,6 +2567,147 @@ Example usage:
 
 ```bash
 interactive::displayPrompt "Do you want to continue?"
+```
+
+## json::escapeToQuotedString
+
+Transforms a string into a JSON-escaped quoted string.
+
+Inputs:
+
+- `$1`: **string variable name** _as string_:
+
+  The variable name that contains the string to transform.
+
+Example usage:
+
+```bash
+MY_STRING=$'this\tis\nan example'
+json::escapeToQuotedString MY_STRING
+echo "${MY_STRING}"
+```
+
+## json::parseFile
+
+Parses a JSON file and outputs:
+
+- a bash associative array containing each value of the JSON accessible in flattened nested dot notation,
+- a second associative array with the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+
+For example, if the JSON file contains:
+
+```json
+{
+  "array": [
+    true,
+    1
+  ],
+  "nested": {
+    "key": "value"
+  }
+}
+```
+
+The resulting associative arrays will have the following content:
+
+```sh
+REPLY_MAP['array[0]']="true"
+REPLY_MAP['array[1]']="1"
+REPLY_MAP['nested.key']="value"
+
+REPLY_MAP2['@.length']="1"
+REPLY_MAP2['array.length']=2
+REPLY_MAP2["array[0]"]='!!bool'
+REPLY_MAP2["array[1]"]='!!int'
+```
+
+- The values are always stored as a string in REPLY_MAP.
+- Use the corresponding tag (if any) in REPLY_MAP2 to convert the value to the correct type.
+- Use [[ -v REPLY_MAP2[${key}] ]] to check if a key has a tag or not (if the value is a string, there will be no tag).
+- The length of each array is stored in REPLY_MAP2["${key}.length"] to allow iterating over the array items.
+- If a key contains a '.' or '[', it will be quoted in the resulting associative array.
+
+Inputs:
+
+- `$1`: **file path** _as string_:
+
+  The path to the JSON file to parse.
+
+- `${noFail}` _as bool_:
+
+  (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+  in case the parsing fails. By default, if the parsing fails, the script will exit.
+
+  (defaults to false)
+
+- `${onKeyValueFunction}` _as string_:
+
+  (optional) The name of a callback function to be called for each key/value parsed.
+  The function will be called with the following arguments:
+
+  - $1: the full key of the value (e.g. `@[0].nested.key`)
+
+  The value of the corresponding key can be read using `REPLY_MAP["${1}"]` and
+  the tag of the value can be read using `REPLY_MAP2["${1}"]`.
+
+Returns:
+
+- `${REPLY_MAP}`: an associative array containing each value of the JSON accessible in flattened nested dot notation.
+- `${REPLY_MAP2}`: an associative array containing the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+- `${REPLY_CODE}`: (requires noFail=true)
+    - 0 if the file was parsed successfully,
+    - 1 if the file is not a valid JSON file.
+- `${REPLY}`: (requires noFail=true) the errors encountered during the parsing if any.
+
+Example usage:
+
+```bash
+json::parseFile "file.json" noFail=true
+declare -p REPLY_MAP
+```
+
+## json::parseString
+
+Parses a JSON string.
+See @json::parseFile for more details.
+
+Inputs:
+
+- `$1`: **variable name** _as string_:
+
+  The name of the variable containing the JSON string to parse.
+
+- `${noFail}` _as bool_:
+
+  (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+  in case the parsing fails. By default, if the parsing fails, the script will exit.
+
+  (defaults to false)
+
+- `${onKeyValueFunction}` _as string_:
+
+  (optional) The name of a callback function to be called for each key/value parsed.
+  The function will be called with the following arguments:
+
+  - $1: the full key of the value (e.g. `@[0].nested.key`)
+
+  The value of the corresponding key can be read using `REPLY_MAP["${1}"]` and
+  the tag of the value can be read using `REPLY_MAP2["${1}"]`.
+
+Returns:
+
+- `${REPLY_MAP}`: an associative array containing each value of the JSON accessible in flattened nested dot notation.
+- `${REPLY_MAP2}`: an associative array containing the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+- `${REPLY_CODE}`: (requires noFail=true)
+    - 0 if the file was parsed successfully,
+    - 1 if the file is not a valid JSON file.
+- `${REPLY}`: (requires noFail=true) the errors encountered during the parsing if any.
+
+Example usage:
+
+```bash
+json::parseString "variableName" noFail=true
+declare -p REPLY_MAP
 ```
 
 ## list::onTick
@@ -3024,6 +3180,166 @@ Example usage:
 math::moveFloatingPoint 1234567 -6 # 1.234567
 math::moveFloatingPoint 1234567 -3 # 1234.567
 math::moveFloatingPoint 1234567 3  # 1234567000
+echo "${REPLY}"
+```
+
+## oci::fetchManifest
+
+Fetch the manifest of an image from the OCI registry.
+
+Inputs:
+
+- `$1`: **image** _as string_:
+
+  The OCI image to pull from the registry (repository:tag, without the registry domain).
+
+Returns:
+
+- `${REPLY_CODE}`:
+  - 0 if the image manifest was successfully fetched
+  - 1 if the image manifest was missing (image not found)
+- `${REPLY_MAP}`: an associative array representing the image manifest with each value of the JSON accessible in flattened nested dot notation.
+- `${REPLY_MAP2}`: an associative array representing the image manifest, containing the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+
+Example usage:
+
+```bash
+oci::fetchManifest "my-registry/my-image:tag"
+echo "${REPLY}"
+```
+
+## oci::registryLogin
+
+Login to the given OCI registry using the provided credentials.
+
+Credentials are kept in shell variables and may be exposed by trace logging.
+
+ECR expects the username "AWS" and an ECR login password. Google Artifact Registry
+accepts the username "oauth2accesstoken" and a Google access token. Azure accepts
+registry credentials or an ACR refresh token with the all-zero GUID username
+"00000000-0000-0000-0000-000000000000".
+
+Inputs:
+
+- `$1`: **registry** _as string_:
+
+  The URL of the OCI registry to log in to.
+
+- `${username}` _as string_:
+
+  The username for the OCI registry.
+
+- `${password}` _as string_:
+
+  The password for the OCI registry.
+
+- `${type}` _as string_:
+
+  The type of the OCI registry (dockerhub, github, gitlab, ecr, gar, acr, or generic).
+
+  (defaults to detection from the hostname, falling back to generic).
+
+Returns:
+
+- `${REPLY}`: The registry type determined or used for the login.
+
+Example usage:
+
+```bash
+oci::registryLogin "ghcr.io" username="user" password="token"
+```
+
+## oci::registryPullDirectory
+
+Pull an image from the OCI registry.
+
+Will list all the layers of the image and download them to the specified path.
+This function only works for image manifests, not for OCI image indexes (manifest of manifests).
+
+The resulting associative arrays will contain representations of the "layers" json array of the image manifest
+as returned by the json::parseFile function:
+
+```sh
+REPLY_MAP['layers[0].mediaType']="application/vnd.oci.image.layer.v1.tar"
+REPLY_MAP['layers[0].digest']="sha256:22af0898315a239117308d39acd80636326c4987510b0ec6848e58eb584ba82e"
+REPLY_MAP['layers[0].size']="12345"
+REPLY_MAP['layers[0].annotations.key']="value"
+REPLY_MAP['layers[1].mediaType']="application/vnd.oci.image.layer.v1.tar"
+REPLY_MAP['layers[1].digest']="sha256:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+REPLY_MAP['layers[1].size']="6"
+REPLY_MAP['layers[1].annotations.key2']="value2"
+```
+
+Inputs:
+
+- `$1`: **image** _as string_:
+
+  The OCI image to pull from the registry (repository:tag, without the registry domain).
+
+- `${path}` _as string_:
+
+  The path where to save the downloaded layers of the image.
+
+  (defaults to the current working directory)
+
+- `${noUntar}` _as string_:
+
+  Whether to skip untarring the downloaded layers, in which case the .tar files will be kept as-is
+  and named according to their digest (without the leading "sha256:") (i.e. <digest>.tar).
+
+  (defaults to false)
+
+- `${noOverride}` _as string_:
+
+  If true, layers will be extracted in separated sud directories, named after the layer digest.
+  By default, all layers will be extracted in the current directory and files may be overwritten if they have the same name.
+
+  (defaults to false)
+
+Returns:
+
+- `${REPLY}`: The digest of the pulled image.
+- `${REPLY_MAP}`: an associative array representing the image manifest with each value of the JSON accessible in flattened nested dot notation.
+- `${REPLY_MAP2}`: an associative array representing the image manifest, containing the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+
+Example usage:
+
+```bash
+oci::registryPullDirectory "my-registry/my-image:tag" path="${HOME}/oci" noUntar=false noOverride=false
+echo "${REPLY}"
+```
+
+## oci::registryPushDirectory
+
+Push a local directory as a single layer to the OCI registry.
+Symbolic links, hard links and special files are rejected.
+
+Will create a single layer manifest from the specified directory and upload it to the OCI registry.
+
+Inputs:
+
+- `$1`: **directory** _as string_:
+
+  The local directory to push to the OCI registry.
+
+- `$2`: **image** _as string_:
+
+  The OCI image to push to (repository:tag, without the registry domain).
+
+- `${annotations}` _as string_:
+
+  Comma separated of key=value Annotations to attach to the pushed image manifest.
+
+  (defaults to empty)
+
+Returns:
+
+- `${REPLY}`: The digest of the pushed image.
+
+Example usage:
+
+```bash
+oci::registryPushDirectory "path/to/directory" "my-namespace/my-image:tag"
 echo "${REPLY}"
 ```
 
@@ -6117,4 +6433,4 @@ Parses a YAML.
 
 
 
-> Documentation generated for the version 0.47.91 (2026-12-11).
+> Documentation generated for the version 0.48.70 (2026-12-28).

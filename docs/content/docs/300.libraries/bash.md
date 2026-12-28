@@ -391,4 +391,4 @@ bash::unsetShellOption nocasematch
 > The builtin shopt cannot be scoped to a function (it is always global), this is why this function exists.
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.47.91 (2026-12-11).
+> Documentation generated for the version 0.48.70 (2026-12-28).

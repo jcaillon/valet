@@ -60,4 +60,4 @@ log::info "You selected: ⌜${REPLY}⌝ (index: ⌜${REPLY2}⌝)"
 ```
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.47.91 (2026-12-11).
+> Documentation generated for the version 0.48.70 (2026-12-28).

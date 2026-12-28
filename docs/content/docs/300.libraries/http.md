@@ -22,9 +22,10 @@ Inputs:
 
   The URL to request. Can be http or https but it will only send a request to port 80 anyway.
 
-- `${failOnError}` _as bool_:
+- `${noFail}` _as bool_:
 
-  (optional) If true, the function will use core::fail if the HTTP status code is not acceptable.
+  (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+  in case the execution fails. By default, if the execution fails, the script will exit.
 
   (defaults to false)
 
@@ -65,11 +66,11 @@ Example usage:
 
 ```bash
 VALET_CONFIG_ENABLE_INSECURE_WEB_REQUESTS=true
-http::request GET http://example.com failOnError=true acceptableCodes=200,201 followRedirection=true
+http::request GET http://example.com noFail=true acceptableCodes=200,201 followRedirection=true
 http::request GET https://api.ip2location.io/ output=test.json
 http::request GET http://httpbin.org/get
 echo "Returns HTTP code was ${REPLY3}, response:"$'\n'"${REPLY2}"$'\n'"${REPLY}"
 ```
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.47.91 (2026-12-11).
+> Documentation generated for the version 0.48.70 (2026-12-28).

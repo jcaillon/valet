@@ -28,9 +28,10 @@ Inputs:
 
   (defaults to "")
 
-- `${failOnError}` _as bool_:
+- `${noFail}` _as bool_:
 
-  (optional) true/false to indicate if the function should fail in case the execution fails
+  (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+  in case the execution fails. By default, if the execution fails, the script will exit.
 
   (defaults to false)
 
@@ -40,10 +41,16 @@ Inputs:
 
   (defaults to 200,201,202,204,301,304,308)
 
+- `${failMessage}` _as string_:
+
+  (optional) The message to display on failure.
+
+  (defaults to "")
+
 Returns:
 
 - `${REPLY_CODE}`:
-  - 0 if the http status code is acceptable
+  - 0 if curl succeeds and the http status code is acceptable
   - 1 otherwise
 - `${REPLY}`: the path to the file where the content was saved
 - `${REPLY2}`: the content of curl stderr
@@ -53,7 +60,7 @@ Example usage:
 
 ```bash
 curl::download https://example.com --- output=/filePath
-curl::download https://example2.com -H "header: value" --- failOnError=true acceptableCodes=200,201 output=/filePath
+curl::download https://example2.com -H "header: value" --- noFail=true acceptableCodes=200,201 output=/filePath
 echo "The curl command ended with exit code ⌜${REPLY_CODE}⌝, the http return code was ⌜${REPLY2}⌝: ${REPLY}"
 ```
 
@@ -73,9 +80,10 @@ Inputs:
 
   options for curl
 
-- `${failOnError}` _as bool_:
+- `${noFail}` _as bool_:
 
-  (optional) true/false to indicate if the function should fail in case the execution fails
+  (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+  in case the execution fails. By default, if the execution fails, the script will exit.
 
   (defaults to false)
 
@@ -85,10 +93,16 @@ Inputs:
 
   (defaults to 200,201,202,204,301,304,308)
 
+- `${failMessage}` _as string_:
+
+  (optional) The message to display on failure.
+
+  (defaults to "")
+
 Returns:
 
 - `${REPLY_CODE}`:
-  - 0 if the http status code is acceptable
+  - 0 if curl succeeds and the http status code is acceptable
   - 1 otherwise
 - `${REPLY}`: the content of the request
 - `${REPLY2}`: the content of curl stderr
@@ -98,9 +112,9 @@ Example usage:
 
 ```bash
 curl::request https://example.com
-curl::request https://example.com -X POST -H 'Authorization: token' --- failOnError=true
+curl::request https://example.com -X POST -H 'Authorization: token' --- noFail=true
 echo "The curl command ended with exit code ⌜${REPLY_CODE}⌝, the http return code was ⌜${REPLY2}⌝: ${REPLY}"
 ```
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.47.91 (2026-12-11).
+> Documentation generated for the version 0.48.70 (2026-12-28).
