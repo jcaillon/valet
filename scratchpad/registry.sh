@@ -9,5 +9,5 @@ source "$(valet --source)"
 include oci
 
 oci::registryLogin "${VALET_REGISTRY_URL}" username="${VALET_REGISTRY_USERNAME}" password="${VALET_REGISTRY_PASSWORD}"
-# oci::registryPushDirectory "./extras" "ssgci/my-image:latest"
-oci::registryPull "ssgci/my-image:latest" path="${HOME}/Downloads/oci" noUntar=false noOverride=false
+oci::registryPushDirectory "./extras" "jcaillon/jcaillon:latest"
+oci::registryPullDirectory "jcaillon/jcaillon:latest" path="${HOME}/Downloads/oci" noUntar=false noOverride=false

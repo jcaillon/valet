@@ -51,6 +51,9 @@ TRACE    Curl error output stream:
 /tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--curl-stderr
    1 ░ (curl logs) mocking curl --silent --show-error --location --write-out %{response_code} --output /tmp/valet-temp --code 500 https://fuu
    2 ░ 
+TRACE    Curl output stream:
+/tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--curl-output
+   1 ░ (request body response) Writing stuff to file because the --output option was given.
 FAIL     Download failed with HTTP 500
 Curl failed or the http return code ⌜500⌝ is not acceptable for url ⌜https://fuu⌝ (acceptable codes are: 200).
 ```
@@ -186,6 +189,9 @@ TRACE    Curl error output stream:
 /tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--curl-stderr
    1 ░ (curl logs) mocking curl --silent --show-error --location --write-out %{response_code} --output /tmp/valet.d/job-work.f --code 200 --fail-after-code https://fuu
    2 ░ Returning 18 from curl after the HTTP response.
+TRACE    Curl output stream:
+/tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--curl-output
+   1 ░ (request body response) Writing stuff to file because the --output option was given.
 FAIL     Request failed after HTTP 200
 Curl failed or the http return code ⌜200⌝ is not acceptable for url ⌜https://fuu⌝ (acceptable codes are: 200).
 ```
@@ -203,6 +209,9 @@ TRACE    Curl error output stream:
 /tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--curl-stderr
    1 ░ (curl logs) mocking curl --silent --show-error --location --write-out %{response_code} --output /tmp/valet.d/job-work.f --code 500 https://fuu
    2 ░ 
+TRACE    Curl output stream:
+/tmp/valet.valet.d/saved-files/1987-05-25T01-00-00+0000--PID_001234--curl-output
+   1 ░ (request body response) Writing stuff to file because the --output option was given.
 FAIL     Curl failed or the http return code ⌜500⌝ is not acceptable for url ⌜https://fuu⌝ (acceptable codes are: 200).
 ```
 

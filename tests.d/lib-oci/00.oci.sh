@@ -12,7 +12,8 @@ function main() {
 
   test_oci::registryLogin
   test_oci::registryPushDirectory
-  test_oci::registryPull
+  test_oci::registryPullDirectory
+  test_oci::fetchManifest
 }
 
 function test_oci::registryLogin() {
@@ -70,7 +71,7 @@ function test_oci::registryPushDirectory() {
 
     fs::createTempDirectory
     local output="${REPLY}"
-    oci::registryPull team/image:test path="${output}"
+    oci::registryPullDirectory team/image:test path="${output}"
     if [[ ${REPLY} != "${manifestDigest}" ]]; then
       test::fail "Manifest digest mismatch for ${type}."
     fi
@@ -94,8 +95,8 @@ function test_oci::registryPushDirectory() {
   test::exit oci::registryPushDirectory '"${input}"' team/image:bad/tag
 }
 
-function test_oci::registryPull() {
-  test::title "oci::registryPull"
+function test_oci::registryPullDirectory() {
+  test::title "oci::registryPullDirectory"
 
   MOCK_AUTH=bearer
   oci::registryLogin custom.example.test username=user password=secret
@@ -107,7 +108,7 @@ function test_oci::registryPull() {
 
   fs::createTempDirectory
   local output="${REPLY}"
-  oci::registryPull team/image:test path="${output}"
+  oci::registryPullDirectory team/image:test path="${output}"
   if [[ ${REPLY} != "${manifestDigest}" || ${REPLY_MAP2[layers.length]:-} != 1 ]]; then
     test::fail "Pulled manifest does not match the pushed image."
   fi
@@ -119,13 +120,13 @@ function test_oci::registryPull() {
   fi
   test::markdown "Default pull extracts the layer and returns manifest metadata."
 
-  oci::registryPull "team/image@${manifestDigest}" path="${output}" noUntar=true
+  oci::registryPullDirectory "team/image@${manifestDigest}" path="${output}" noUntar=true
   if [[ ! -f ${output}/${layerDigest#sha256:}.tar ]]; then
     test::fail "Layer archive is missing."
   fi
   test::markdown "Pull by digest can keep the layer archive."
 
-  oci::registryPull team/image:test path="${output}" noOverride=true
+  oci::registryPullDirectory team/image:test path="${output}" noOverride=true
   fs::readFile "${output}/${layerDigest#sha256:}/file.txt"
   if [[ ${REPLY} != $'layer content\n' ]]; then
     test::fail "Isolated layer content does not match."
@@ -134,13 +135,13 @@ function test_oci::registryPull() {
 
   printf 'second layer\n' >"${input}/file.txt"
   oci::registryPushDirectory "${input}" team/image:test
-  oci::registryPull team/image:test path="${output}" noUntar=true
+  oci::registryPullDirectory team/image:test path="${output}" noUntar=true
   local secondDigest="${REPLY_MAP[layers[0].digest]}"
   local secondSize="${REPLY_MAP[layers[0].size]}"
   printf '{"schemaVersion":2,"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"%s","size":%s},{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"%s","size":%s}]}' \
     "${layerDigest}" "${layerSize}" "${secondDigest}" "${secondSize}" >"${MOCK_REGISTRY_STATE}/manifest"
 
-  oci::registryPull team/image:test path="${output}"
+  oci::registryPullDirectory team/image:test path="${output}"
   if [[ ${REPLY_MAP2[layers.length]:-} != 2 ]]; then
     test::fail "Expected two layers."
   fi
@@ -148,7 +149,7 @@ function test_oci::registryPull() {
   if [[ ${REPLY} != $'second layer\n' ]]; then
     test::fail "Layers were not extracted in order."
   fi
-  oci::registryPull team/image:test path="${output}" noOverride=true
+  oci::registryPullDirectory team/image:test path="${output}" noOverride=true
   fs::readFile "${output}/${layerDigest#sha256:}/file.txt"
   if [[ ${REPLY} != $'layer content\n' ]]; then
     test::fail "First isolated layer content does not match."
@@ -159,27 +160,97 @@ function test_oci::registryPull() {
   fi
   test::markdown "Multiple layers are applied in order or extracted separately."
 
+  export MOCK_MISSING=true
+  test::markdown "A missing image is reported after a bearer challenge."
+  test::exit oci::registryPullDirectory team/image:missing
+  MOCK_AUTH=basic
+  oci::registryLogin 123456789012.dkr.ecr.us-east-1.amazonaws.com username=AWS password=secret
+  test::markdown "A missing image is reported with basic authentication."
+  test::exit oci::registryPullDirectory team/image:missing
+  unset MOCK_MISSING
+
+  MOCK_AUTH=bearer
+  oci::registryLogin custom.example.test username=user password=secret
+  export MOCK_HTTP_ERROR=true
+  test::exit oci::registryPullDirectory team/image:test
+  unset MOCK_HTTP_ERROR
+
   export MOCK_CORRUPT=true
-  test::exit oci::registryPull team/image:test
+  test::exit oci::registryPullDirectory team/image:test
   unset MOCK_CORRUPT
 
   export MOCK_BAD_SIZE=true
-  test::exit oci::registryPull team/image:test
+  test::exit oci::registryPullDirectory team/image:test
   unset MOCK_BAD_SIZE
 
   export MOCK_INDEX=true
-  test::exit oci::registryPull team/image:test
-  test::exit oci::registryPull team/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  test::exit oci::registryPullDirectory team/image:test
+  test::exit oci::registryPullDirectory team/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   unset MOCK_INDEX
 
   oci::registryLogin custom.example.test username=user password=secret
   export MOCK_BAD_CHALLENGE=true
-  test::exit oci::registryPull team/image:test
+  test::exit oci::registryPullDirectory team/image:test
   unset MOCK_BAD_CHALLENGE
 
   export MOCK_BAD_TOKEN=true
-  test::exit oci::registryPull team/image:test
+  test::exit oci::registryPullDirectory team/image:test
   unset MOCK_BAD_TOKEN
+}
+
+function test_oci::fetchManifest() {
+  test::title "oci::fetchManifest"
+
+  MOCK_AUTH=bearer
+  oci::registryLogin custom.example.test username=user password=secret
+  fs::createTempDirectory
+  local input="${REPLY}"
+  printf 'manifest content\n' >"${input}/file.txt"
+  oci::registryPushDirectory "${input}" team/image:test annotations=example=value
+
+  oci::fetchManifest team/image:test
+  if [[ ${REPLY_CODE} != 0 || ${REPLY_MAP[schemaVersion]:-} != 2 || ${REPLY_MAP2[layers.length]:-} != 1 ]]; then
+    test::fail "Image manifest was not fetched."
+  fi
+  if [[ ${REPLY_MAP[annotations.example]:-} != value ]]; then
+    test::fail "Image manifest annotation is missing."
+  fi
+  test::markdown "Fetch returns the image manifest after a push."
+
+  export MOCK_INDEX=true
+  export MOCK_REQUIRE_INDEX_ACCEPT=true
+  test::func oci::fetchManifest team/image:test
+  unset MOCK_INDEX MOCK_REQUIRE_INDEX_ACCEPT
+
+  export MOCK_MISSING=true
+  oci::fetchManifest team/image:missing
+  if [[ ${REPLY_CODE} != 1 || ${#REPLY_MAP[@]} != 0 || ${#REPLY_MAP2[@]} != 0 ]]; then
+    test::fail "Missing image did not clear the manifest."
+  fi
+  test::func oci::fetchManifest team/image:missing
+
+  MOCK_AUTH=basic
+  oci::registryLogin 123456789012.dkr.ecr.us-east-1.amazonaws.com username=AWS password=secret
+  test::func oci::fetchManifest team/image:missing
+  unset MOCK_MISSING
+
+  oci::fetchManifest team/image:test
+  if [[ ${REPLY_CODE} != 0 || ${REPLY_MAP2[layers.length]:-} != 1 ]]; then
+    test::fail "Image manifest was not fetched after a missing image."
+  fi
+  test::markdown "A successful fetch restores the manifest after a missing image."
+
+  export MOCK_HTTP_ERROR=true
+  test::exit oci::fetchManifest team/image:test
+  unset MOCK_HTTP_ERROR
+
+  MOCK_AUTH=anonymous
+  oci::registryLogin custom.example.test
+  oci::fetchManifest team/image:test
+  if [[ ${REPLY_CODE} != 0 || ${REPLY_MAP2[layers.length]:-} != 1 ]]; then
+    test::fail "Anonymous manifest fetch failed."
+  fi
+  test::markdown "An anonymous login can fetch a manifest."
 }
 
 main

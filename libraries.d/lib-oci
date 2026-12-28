@@ -90,9 +90,7 @@ function oci::registryLogin() {
     OCI_LOGIN_TYPE="${type}"
 
   declare -ga OCI_LOGIN_ARGS=()
-  if [[ -n ${OCI_LOGIN_USERNAME} || -n ${OCI_LOGIN_PASSWORD} ]]; then
-    OCI_LOGIN_ARGS=(-u "${OCI_LOGIN_USERNAME}:${OCI_LOGIN_PASSWORD}")
-  fi
+  oci_prepareLoginArgs
 
   REPLY="${type}"
 }
@@ -135,9 +133,7 @@ function oci::registryPushDirectory() {
     core::fail "Directory does not exist."
   fi
 
-  if [[ -z ${OCI_LOGIN_REGISTRY:-} ]]; then
-    core::fail "Call oci::registryLogin first."
-  fi
+  oci_prepareLoginArgs
 
   fs::createTempFile pathOnly=true
   local \
@@ -195,11 +191,12 @@ function oci::registryPushDirectory() {
   REPLY="${manifestDigest}"
 }
 
-# ## oci::registryPull
+# ## oci::registryPullDirectory
 #
 # Pull an image from the OCI registry.
 #
 # Will list all the layers of the image and download them to the specified path.
+# This function only works for image manifests, not for OCI image indexes (manifest of manifests).
 #
 # The resulting associative arrays will contain representations of the "layers" json array of the image manifest
 # as returned by the json::parseFile function:
@@ -236,10 +233,10 @@ function oci::registryPushDirectory() {
 # - ${REPLY_MAP2}: an associative array representing the image manifest, containing the metadata of each node: tags (YAML type) of each non string values and length of arrays.
 #
 # ```bash
-# oci::registryPull "my-registry/my-image:tag" path="${HOME}/oci" noUntar=false noOverride=false
+# oci::registryPullDirectory "my-registry/my-image:tag" path="${HOME}/oci" noUntar=false noOverride=false
 # echo "${REPLY}"
 # ```
-function oci::registryPull() {
+function oci::registryPullDirectory() {
   local \
     image="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
     path="${PWD}" \
@@ -251,9 +248,7 @@ function oci::registryPull() {
 
   local REPLY2 REPLY_CODE
 
-  if [[ -z ${OCI_LOGIN_REGISTRY:-} ]]; then
-    core::fail "Call oci::registryLogin first."
-  fi
+  oci_prepareLoginArgs
 
   fs::createDirectoryIfNeeded "${path}"
   path="${REPLY}"
@@ -267,7 +262,11 @@ function oci::registryPull() {
   fs::createTempFile pathOnly=true
   local manifest="${REPLY}"
 
-  oci_request "${OCI_LOGIN_REGISTRY}/v2/${repository}/manifests/${reference}" "repository:${repository}:pull" "${manifest}" 200 -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+  oci_request "${OCI_LOGIN_REGISTRY}/v2/${repository}/manifests/${reference}" "repository:${repository}:pull" "${manifest}" 200,404 -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+
+  if [[ ${REPLY2} == 404 ]]; then
+    core::fail "Image not found ⌜${image}⌝."
+  fi
 
   # check the manifest digest against the reference if it is a sha256 digest
   oci_getFileDigest "${manifest}"
@@ -340,6 +339,60 @@ function oci::registryPull() {
   REPLY="${manifestDigest}"
 }
 
+# ## oci::fetchManifest
+#
+# Fetch the manifest of an image from the OCI registry.
+#
+# - $1: **image** _as string_:
+#       The OCI image to pull from the registry (repository:tag, without the registry domain).
+#
+# Returns:
+#
+# - ${REPLY_CODE}:
+#   - 0 if the image manifest was successfully fetched
+#   - 1 if the image manifest was missing (image not found)
+# - ${REPLY_MAP}: an associative array representing the image manifest with each value of the JSON accessible in flattened nested dot notation.
+# - ${REPLY_MAP2}: an associative array representing the image manifest, containing the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+#
+# ```bash
+# oci::fetchManifest "my-registry/my-image:tag"
+# echo "${REPLY}"
+# ```
+function oci::fetchManifest() {
+  local image="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}"
+
+  local REPLY REPLY2
+
+  oci_prepareLoginArgs
+
+  oci_reference "${image}"
+  local \
+    repository="${REPLY}" \
+    reference="${REPLY2}"
+  log::debug "Fetching the image manifest for repository: ${repository@Q} with reference: ${reference@Q}"
+
+  fs::createTempFile pathOnly=true
+  local manifest="${REPLY}"
+
+  oci_request "${OCI_LOGIN_REGISTRY}/v2/${repository}/manifests/${reference}" "repository:${repository}:pull" "${manifest}" 200,404 -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json'
+
+  if [[ ${REPLY2} == 404 ]]; then
+    log::debug "Image not found: ${image@Q}."
+    REPLY_CODE=1
+    REPLY_MAP=()
+    REPLY_MAP2=()
+    return 0
+  fi
+
+  if log::isDebugEnabled; then
+    log::saveFile "${manifest}" suffix="pull-manifest.json"
+  fi
+
+  # parse the manifest JSON file
+  json::parseFile "${manifest}"
+  REPLY_CODE=0
+}
+
 # Upload a blob to the OCI registry.
 #
 # - $1: **path** _as string_:
@@ -407,7 +460,7 @@ function oci_request() {
     acceptableCodes="${4}"
   shift 4
 
-  local REPLY2 REPLY3 REPLY_CODE
+  local REPLY3 REPLY_CODE
 
   curl::download "${url}" "${OCI_LOGIN_ARGS[@]}" --dump-header "${OCI_HEADERS}" "$@" --- noFail=true output="${output}" acceptableCodes="${acceptableCodes},401"
   local status="${REPLY3}"
@@ -427,6 +480,7 @@ function oci_request() {
   fi
 
   REPLY="${output}"
+  REPLY2="${status}"
 }
 
 # Extract the last matching HTTP response header, ignoring earlier redirects.
@@ -476,6 +530,7 @@ function oci_authenticate() {
   if [[ ${challenge} =~ [Ss][Cc][Oo][Pp][Ee]=\"([^\"]+)\" ]]; then
     scope="${BASH_REMATCH[1]}"
   fi
+  log::debug "Registry authentication details: realm=${realm@Q}, service=${service@Q}, scope=${scope@Q}"
 
   if [[ ${OCI_LOGIN_TYPE} == acr && ${OCI_LOGIN_USERNAME} == 00000000-0000-0000-0000-000000000000 ]]; then
     # When ACR receives this special username, it bypasses standard service principal/admin lookup and validates the password directly as an ACR refresh token
@@ -578,3 +633,13 @@ function oci_validateArchive() {
   done
 }
 
+function oci_prepareLoginArgs() {
+  if [[ -z ${OCI_LOGIN_REGISTRY:-} ]]; then
+    core::fail "Call oci::registryLogin first."
+  fi
+
+  OCI_LOGIN_ARGS=()
+  if [[ -n ${OCI_LOGIN_USERNAME} || -n ${OCI_LOGIN_PASSWORD} ]]; then
+    OCI_LOGIN_ARGS=(-u "${OCI_LOGIN_USERNAME}:${OCI_LOGIN_PASSWORD}")
+  fi
+}

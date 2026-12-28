@@ -7,8 +7,10 @@ method=GET
 url=""
 user=""
 authorization=""
+accept=""
 body=""
 data=""
+scope=""
 
 while (($#)); do
   case "${1}" in
@@ -35,6 +37,9 @@ while (($#)); do
     if [[ ${2} == Authorization:* ]]; then
       authorization="${2}"
     fi
+    if [[ ${2} == Accept:* ]]; then
+      accept="${2}"
+    fi
     shift 2
     ;;
   --data-binary)
@@ -43,6 +48,9 @@ while (($#)); do
     ;;
   --data-urlencode)
     data+="${2} "
+    if [[ ${2} == scope=* ]]; then
+      scope="${2#scope=}"
+    fi
     shift 2
     ;;
   --silent | --show-error | --location | --get)
@@ -62,22 +70,32 @@ done
 : >"${output}"
 status=200
 extra=""
+repository="${url#*/v2/}"
+repository="${repository%%/blobs/*}"
+repository="${repository%%/manifests/*}"
+expectedScope="repository:${repository}:pull"
+if [[ ${method} != GET ]]; then
+  expectedScope+=",push"
+fi
+
 if [[ ${url} == https://auth.example.test/token || ${url} == */oauth2/token ]]; then
   if [[ ${MOCK_AUTH} == acr && ${method} == POST && ${data} == *refresh_token=secret* ]]; then
-    printf '{"access_token":"scoped-token"}' >"${output}"
+    printf '{"access_token":"%s"}' "${scope}" >"${output}"
   elif [[ ${method} == GET && ${user} == user:secret ]]; then
     if [[ ${MOCK_BAD_TOKEN:-} == true ]]; then
       printf '{"token":"invalid\\ttoken"}' >"${output}"
     else
-      printf '{"token":"scoped-token"}' >"${output}"
+      printf '{"token":"%s"}' "${scope}" >"${output}"
     fi
+  elif [[ ${MOCK_AUTH} == anonymous && ${method} == GET && -z ${user} ]]; then
+    printf '{"token":"%s"}' "${scope}" >"${output}"
   else
     status=401
   fi
 elif [[ ${MOCK_AUTH} == basic && ${user} != AWS:secret ]]; then
   status=401
   extra='WWW-Authenticate: Basic realm="registry"'
-elif [[ ${MOCK_AUTH} != basic && ${authorization} != 'Authorization: Bearer scoped-token' ]]; then
+elif [[ ${MOCK_AUTH} != basic && -z ${authorization} ]]; then
   status=401
   if [[ ${MOCK_BAD_CHALLENGE:-} == true ]]; then
     extra='WWW-Authenticate: Basic realm="registry"'
@@ -88,6 +106,8 @@ elif [[ ${MOCK_AUTH} != basic && ${authorization} != 'Authorization: Bearer scop
     fi
     extra="WWW-Authenticate: Bearer realm=\"${realm}\",service=\"registry.example.test\""
   fi
+elif [[ ${MOCK_AUTH} != basic && ${authorization} != "Authorization: Bearer ${expectedScope}" ]]; then
+  status=404
 elif [[ ${url} == */blobs/uploads/ && ${method} == POST ]]; then
   status=202
   extra="Location: ${url}upload-id?state=signed"
@@ -108,8 +128,16 @@ elif [[ ${url} == */manifests/* && ${method} == PUT ]]; then
   cp "${body}" "${MOCK_REGISTRY_STATE}/manifest"
   status=201
 elif [[ ${url} == */manifests/* && ${method} == GET ]]; then
-  if [[ ${MOCK_INDEX:-} == true ]]; then
-    printf '{"schemaVersion":2,"manifests":[]}' >"${output}"
+  if [[ ${MOCK_MISSING:-} == true ]]; then
+    status=404
+  elif [[ ${MOCK_HTTP_ERROR:-} == true ]]; then
+    status=500
+  elif [[ ${MOCK_INDEX:-} == true ]]; then
+    if [[ ${MOCK_REQUIRE_INDEX_ACCEPT:-} == true && ${accept} != *application/vnd.oci.image.index.v1+json* ]]; then
+      status=406
+    else
+      printf '{"schemaVersion":2,"manifests":[{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","platform":{"os":"linux","architecture":"amd64"}}]}' >"${output}"
+    fi
   elif [[ ${MOCK_BAD_SIZE:-} == true ]]; then
     printf '{"schemaVersion":2,"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"bad"}]}' >"${output}"
   elif [[ ${MOCK_CORRUPT:-} == true ]]; then

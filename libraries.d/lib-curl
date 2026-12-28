@@ -99,7 +99,14 @@ function curl::download() {
     if log::isDebugEnabled || [[ ${noFail} != "true" ]]; then
       log::errorTrace "Curl error output stream:"
       log::saveFileString errors suffix="curl-stderr"
-      log::printFileString errors maxLines=99
+      log::printFileString errors maxLines=30
+
+      exe::invoke command stat -c '%s' -- "${output}"
+      if ((${REPLY//[[:space:]]/} < 500000)); then
+        log::errorTrace "Curl output stream:"
+        log::saveFile "${output}" suffix="curl-output"
+        log::printFile "${output}" maxLines=30
+      fi
     fi
     local message="Curl failed or the http return code ⌜${httpStatusCode}⌝ is not acceptable for url ⌜${url}⌝ (acceptable codes are: ${acceptableCodes})."
     if [[ -n ${failMessage} ]]; then

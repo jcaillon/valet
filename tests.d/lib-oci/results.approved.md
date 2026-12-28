@@ -124,7 +124,7 @@ Exited with code: `1`
 FAIL     Invalid image tag 'bad/tag'.
 ```
 
-### oci::registryPull
+### oci::registryPullDirectory
 
 Default pull extracts the layer and returns manifest metadata.
 
@@ -134,7 +134,41 @@ Pull can extract layers into separate directories.
 
 Multiple layers are applied in order or extracted separately.
 
-❯ `oci::registryPull team/image:test`
+A missing image is reported after a bearer challenge.
+
+❯ `oci::registryPullDirectory team/image:missing`
+
+Exited with code: `1`
+
+**Error output**:
+
+```text
+FAIL     Image not found ⌜team/image:missing⌝.
+```
+
+A missing image is reported with basic authentication.
+
+❯ `oci::registryPullDirectory team/image:missing`
+
+Exited with code: `1`
+
+**Error output**:
+
+```text
+FAIL     Image not found ⌜team/image:missing⌝.
+```
+
+❯ `oci::registryPullDirectory team/image:test`
+
+Exited with code: `1`
+
+**Error output**:
+
+```text
+FAIL     Registry request failed after authentication (HTTP 500).
+```
+
+❯ `oci::registryPullDirectory team/image:test`
 
 Exited with code: `1`
 
@@ -144,7 +178,7 @@ Exited with code: `1`
 FAIL     Layer digest mismatch, expected ⌜sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824⌝ got ⌜sha256:11d510e067d2cdcd7559bd86d27a2f4c20babd43670346b97af99b522c1f0075⌝.
 ```
 
-❯ `oci::registryPull team/image:test`
+❯ `oci::registryPullDirectory team/image:test`
 
 Exited with code: `1`
 
@@ -154,7 +188,7 @@ Exited with code: `1`
 FAIL     Invalid layer size ⌜bad⌝.
 ```
 
-❯ `oci::registryPull team/image:test`
+❯ `oci::registryPullDirectory team/image:test`
 
 Exited with code: `1`
 
@@ -164,17 +198,17 @@ Exited with code: `1`
 FAIL     Unsupported image, no layers found.
 ```
 
-❯ `oci::registryPull team/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`
+❯ `oci::registryPullDirectory team/image@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`
 
 Exited with code: `1`
 
 **Error output**:
 
 ```text
-FAIL     Manifest digest mismatch expected ⌜sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa⌝ got ⌜sha256:bc5857ac9458293d5111ab85c952172cd7f56bceb4e3014ddc4cafac8927b313⌝.
+FAIL     Manifest digest mismatch expected ⌜sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa⌝ got ⌜sha256:0bda03e846ae945e22842a3abe31235ef4bd4097d4658092886d4c06120e5bed⌝.
 ```
 
-❯ `oci::registryPull team/image:test`
+❯ `oci::registryPullDirectory team/image:test`
 
 Exited with code: `1`
 
@@ -184,7 +218,7 @@ Exited with code: `1`
 FAIL     Unsupported registry authentication challenge.
 ```
 
-❯ `oci::registryPull team/image:test`
+❯ `oci::registryPullDirectory team/image:test`
 
 Exited with code: `1`
 
@@ -193,4 +227,57 @@ Exited with code: `1`
 ```text
 FAIL     Registry token response is invalid.
 ```
+
+### oci::fetchManifest
+
+Fetch returns the image manifest after a push.
+
+❯ `oci::fetchManifest team/image:test`
+
+Returned variables:
+
+```text
+REPLY_CODE='0'
+REPLY_MAP=(
+['manifests[0].digest']='sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+['manifests[0].mediaType']='application/vnd.oci.image.manifest.v1+json'
+['manifests[0].platform.architecture']='amd64'
+['manifests[0].platform.os']='linux'
+['schemaVersion']='2'
+)
+REPLY_MAP2=(
+['manifests.length']='1'
+['schemaVersion']='!!int'
+)
+```
+
+❯ `oci::fetchManifest team/image:missing`
+
+Returned variables:
+
+```text
+REPLY_CODE='1'
+```
+
+❯ `oci::fetchManifest team/image:missing`
+
+Returned variables:
+
+```text
+REPLY_CODE='1'
+```
+
+A successful fetch restores the manifest after a missing image.
+
+❯ `oci::fetchManifest team/image:test`
+
+Exited with code: `1`
+
+**Error output**:
+
+```text
+FAIL     Registry request failed (HTTP 500).
+```
+
+An anonymous login can fetch a manifest.
 
