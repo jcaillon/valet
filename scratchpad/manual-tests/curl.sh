@@ -13,7 +13,7 @@ curl::download https://api.ip2location.io/ --- path=tmp/output.json
 fs::cat tmp/output.json
 
 log::info "Downloading a file to a temp file:"
-curl::download https://api.ip2location.io/ -H "header: value" --- failOnError=true acceptableCodes=200,201
+curl::download https://api.ip2location.io/ -H "header: value" --- acceptableCodes=200,201
 fs::cat "${REPLY}"
 
 log::info "Request github API"

@@ -21,17 +21,21 @@ source fs
 #       (optional) the file in which to save the output of curl.
 #       Set to an empty string to create a temporary file instead.
 #       (defaults to "")
-# - ${failOnError} _as bool_:
-#       (optional) true/false to indicate if the function should fail in case the execution fails
+# - ${noFail} _as bool_:
+#       (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+#       in case the execution fails. By default, if the execution fails, the script will exit.
 #       (defaults to false)
 # - ${acceptableCodes} _as string_:
 #       (optional) list of http status codes that are acceptable, comma separated
 #       (defaults to 200,201,202,204,301,304,308)
+# - ${failMessage} _as string_:
+#       (optional) The message to display on failure.
+#       (defaults to "")
 #
 # Returns:
 #
 # - ${REPLY_CODE}:
-#   - 0 if the http status code is acceptable
+#   - 0 if curl succeeds and the http status code is acceptable
 #   - 1 otherwise
 # - ${REPLY}: the path to the file where the content was saved
 # - ${REPLY2}: the content of curl stderr
@@ -39,27 +43,35 @@ source fs
 #
 # ```bash
 # curl::download https://example.com --- output=/filePath
-# curl::download https://example2.com -H "header: value" --- failOnError=true acceptableCodes=200,201 output=/filePath
+# curl::download https://example2.com -H "header: value" --- noFail=true acceptableCodes=200,201 output=/filePath
 # echo "The curl command ended with exit code ⌜${REPLY_CODE}⌝, the http return code was ⌜${REPLY2}⌝: ${REPLY}"
 # ```
 function curl::download() {
   local \
     url="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
     output="" \
-    failOnError=false \
+    noFail=false \
+    failMessage="" \
     acceptableCodes="200,201,202,204,301,304,308"
   shift 1
   core::parseFunctionOptions "${@}"
   eval "${REPLY}"
+
   # temp file if no path is specified
   if [[ -z ${output} ]]; then
     fs::createTempFile pathOnly=true
     output="${REPLY}"
   fi
 
+  local curlArgs=(--silent --show-error --location --write-out "%{response_code}" --output "${output}")
+
+  if log::isTraceEnabled; then
+    curlArgs+=("-v")
+  fi
+
   # call curl
   local httpStatusCode errors
-  exe::invoke command curl --silent --show-error --location --write-out "%{response_code}" --output "${output}" "$@" "${url}" --- noFail=true
+  exe::invoke command curl "${curlArgs[@]}" "$@" "${url}" --- noFail=true
   local -i exitCode="${REPLY_CODE}"
   httpStatusCode="${REPLY}"
   errors="${REPLY2}"
@@ -68,7 +80,7 @@ function curl::download() {
   # and for a bug in curl https://github.com/Homebrew/homebrew-core/issues/173294
   if [[ ${exitCode} != "0" && (${errors} == *"bad argument"* || ${errors} == *"is unknown"*) ]]; then
     log::debug "Trying to use curl without the many options."
-    exe::invoke command curl --location -v --output "${output}" "$@" --- noFail=true
+    exe::invoke command curl --location -v --output "${output}" "$@" "${url}" --- noFail=true
     exitCode="${REPLY_CODE}"
     if [[ ${REPLY}${REPLY2} =~ "< HTTP/"([0-9.]+)" "([0-9]+)" " ]]; then
       httpStatusCode="${BASH_REMATCH[2]}"
@@ -78,21 +90,22 @@ function curl::download() {
     errors="${REPLY2}"
   fi
 
-  log::debug "The curl command for url ⌜${url}⌝ ended with exit code ⌜${exitCode}⌝, the http return code was ⌜${httpStatusCode}⌝."
+  log::debug "The curl command for url ${url@Q} ended with exit code ${exitCode@Q}, the http return code was ${httpStatusCode@Q}."
 
-  # if the error code is acceptable, then we set it to 0
-  if [[ ,${acceptableCodes}, == *",${httpStatusCode},"* ]]; then
-    exitCode=0
-    log::debug "The http return code ⌜${httpStatusCode}⌝ is acceptable and exit code has been reset to 0 from ⌜${exitCode}⌝."
+  if [[ ${exitCode} == 0 && ,${acceptableCodes}, == *",${httpStatusCode},"* ]]; then
+    log::debug "The http return code ${httpStatusCode@Q} is acceptable."
   else
     exitCode=1
-    if log::isDebugEnabled || [[ ${failOnError} == "true" ]]; then
+    if log::isDebugEnabled || [[ ${noFail} != "true" ]]; then
       log::errorTrace "Curl error output stream:"
       log::saveFileString errors suffix="curl-stderr"
       log::printFileString errors maxLines=99
     fi
-    local message="The http return code ⌜${httpStatusCode}⌝ is not acceptable for url ⌜${url}⌝ (acceptable codes are: ${acceptableCodes})."
-    if [[ ${failOnError} == "true" ]]; then
+    local message="Curl failed or the http return code ⌜${httpStatusCode}⌝ is not acceptable for url ⌜${url}⌝ (acceptable codes are: ${acceptableCodes})."
+    if [[ -n ${failMessage} ]]; then
+      message="${failMessage}"$'\n'"${message}"
+    fi
+    if [[ ${noFail} != "true" ]]; then
       core::fail "${message}"
     fi
     log::debug "${message}"
@@ -116,17 +129,21 @@ function curl::download() {
 #       The url to request
 # - $@: **curl arguments** _as any_:
 #       options for curl
-# - ${failOnError} _as bool_:
-#       (optional) true/false to indicate if the function should fail in case the execution fails
+# - ${noFail} _as bool_:
+#       (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+#       in case the execution fails. By default, if the execution fails, the script will exit.
 #       (defaults to false)
 # - ${acceptableCodes} _as string_:
 #       (optional) list of http status codes that are acceptable, comma separated
 #       (defaults to 200,201,202,204,301,304,308)
+# - ${failMessage} _as string_:
+#       (optional) The message to display on failure.
+#       (defaults to "")
 #
 # Returns:
 #
 # - ${REPLY_CODE}:
-#   - 0 if the http status code is acceptable
+#   - 0 if curl succeeds and the http status code is acceptable
 #   - 1 otherwise
 # - ${REPLY}: the content of the request
 # - ${REPLY2}: the content of curl stderr
@@ -134,13 +151,14 @@ function curl::download() {
 #
 # ```bash
 # curl::request https://example.com
-# curl::request https://example.com -X POST -H 'Authorization: token' --- failOnError=true
+# curl::request https://example.com -X POST -H 'Authorization: token' --- noFail=true
 # echo "The curl command ended with exit code ⌜${REPLY_CODE}⌝, the http return code was ⌜${REPLY2}⌝: ${REPLY}"
 # ```
 function curl::request() {
   local \
     url="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
-    failOnError=false \
+    noFail=false \
+    failMessage="" \
     acceptableCodes="200,201,202,204,301,304,308"
   shift 1
   core::parseFunctionOptions "${@}"
@@ -153,7 +171,8 @@ function curl::request() {
 
   local -i exitCode=0
   local errors httpStatusCode
-  curl::download "${url}" "$@" --- failOnError="${failOnError}" acceptableCodes="${acceptableCodes}" output="${GLOBAL_TEMPORARY_WORK_FILE}" || exitCode=$?
+  curl::download "${url}" "$@" --- noFail="${noFail}" acceptableCodes="${acceptableCodes}" output="${GLOBAL_TEMPORARY_WORK_FILE}" failMessage="${failMessage}"
+  exitCode="${REPLY_CODE}"
   errors="${REPLY2}"
   httpStatusCode="${REPLY3}"
 

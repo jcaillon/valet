@@ -133,3 +133,34 @@ function json::parseString() {
   yaml::parseString "${variableName}" noFail="${noFail}" onKeyValueFunction="${onKeyValueFunction}"
   unset -v "REPLY_MAP2[@.length]"
 }
+
+# ## json::escapeToQuotedString
+#
+# Transforms a string into a JSON-escaped quoted string.
+#
+# - $1: **string variable name** _as string_:
+#       The variable name that contains the string to transform.
+#
+# ```bash
+# MY_STRING=$'this\tis\nan example'
+# json::escapeToQuotedString MY_STRING
+# echo "${MY_STRING}"
+# ```
+function json::escapeToQuotedString() {
+  local -n inputString_NameRef="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}"
+  local char escaped="" hex LC_ALL=C
+  local -i idx
+  for ((idx = 0; idx < ${#inputString_NameRef}; idx++)); do
+    char="${inputString_NameRef:idx:1}"
+    case "${char}" in
+    '"') escaped+='\"' ;;
+    \\) escaped+='\\' ;;
+    [[:cntrl:]])
+      printf -v hex '%04x' "'${char}"
+      escaped+="\\u${hex}"
+      ;;
+    *) escaped+="${char}" ;;
+    esac
+  done
+  inputString_NameRef="\"${escaped}\""
+}

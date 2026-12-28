@@ -30,8 +30,10 @@ source exe
 source fs
 source http
 source interactive
+source json
 source list
 source math
+source oci
 source profiler
 source progress
 source prompt

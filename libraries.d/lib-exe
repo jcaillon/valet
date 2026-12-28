@@ -92,9 +92,9 @@ source bash
 #
 # Returns:
 #
-# - ${REPLY_CODE}: The exit code of the executable.
-# - ${REPLY}: The content of stdout (or file path to stdout if `replyPathOnly=true`).
-# - ${REPLY2}: The content of stderr (or file path to stdout if `replyPathOnly=true`).
+# - ${REPLY_CODE}: The exit code of the executable - only if noFail is true.
+# - ${REPLY}: The content of stdout (or file path to stdout if `replyPathOnly=true`) - only if noFail is true.
+# - ${REPLY2}: The content of stderr (or file path to stdout if `replyPathOnly=true`) - only if noFail is true.
 #
 # ```bash
 # # basic usage with some arguments:

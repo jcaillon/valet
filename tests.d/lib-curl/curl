@@ -9,6 +9,10 @@ while [[ $# -gt 0 ]]; do
     echo "Returning 1 from curl." 1>&2
     return 1
     ;;
+  --fail-after-code)
+    printf '%s' "Returning 18 from curl after the HTTP response." 1>&2
+    exit 18
+    ;;
   --code)
     shift
     echo -n "${1}"

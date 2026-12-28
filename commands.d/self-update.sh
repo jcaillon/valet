@@ -82,7 +82,7 @@ function selfUpdate_installFromScript() {
   local scriptUrl="${1}"
 
   progress::start template="<spinner> Fetching the latest install script from GitHub..."
-  curl::download "${scriptUrl}" --- failOnError=true
+  curl::download "${scriptUrl}"
   local scriptPath="${REPLY}"
   progress::stop
 
@@ -97,7 +97,7 @@ function selfUpdate_installFromScript() {
 # Get the version number of the latest release on GitHub.
 function selfUpdate_getLatestReleaseVersion() {
   progress::start template="<spinner> Fetching the latest version from GitHub API..."
-  curl::request "https://api.github.com/repos/jcaillon/valet/releases/latest" --- failOnError=true
+  curl::request "https://api.github.com/repos/jcaillon/valet/releases/latest"
   local version
   if [[ ${REPLY} =~ "tag_name\":"([ ]?)"\"v"([^\"]+)"\"" ]]; then
     version="${BASH_REMATCH[2]}"

@@ -103,6 +103,8 @@ INFO     Writing the xxx functions documentation to the core libraries docs.
 🙈 mocked fs::writeToFile ...
 🙈 mocked fs::writeToFile ...
 🙈 mocked fs::writeToFile ...
+🙈 mocked fs::writeToFile ...
+🙈 mocked fs::writeToFile ...
 🙈 mocked exe::invoke command cp -f $GLOBAL_INSTALLATION_DIRECTORY/libraries.d/config.md $GLOBAL_INSTALLATION_DIRECTORY/docs/static/config.md
 🙈 mocked exe::invoke command cp -f $GLOBAL_INSTALLATION_DIRECTORY/extras/lib-valet.md $GLOBAL_INSTALLATION_DIRECTORY/docs/static/lib-valet.md
 🙈 mocked exe::invoke command cp -f $GLOBAL_INSTALLATION_DIRECTORY/extras/valet-commands.md $GLOBAL_INSTALLATION_DIRECTORY/docs/static/valet-commands.md
@@ -136,7 +138,7 @@ SUCCESS  The ⌜latest⌝ branch has been updated.
     "body": "# Release of version 1.2.3\n\nChangelog: \n\n- ✨ feature\n- 🐞 fix\n",
     "draft": false,
     "prerelease": false
-  } --- failOnError=true acceptableCodes=201,422
+  } --- acceptableCodes=201,422
 SUCCESS  The new version has been released on GitHub.
 🙈 mocked exe::invoke command cp -R $GLOBAL_INSTALLATION_DIRECTORY/showcase.d .
 🙈 mocked exe::invoke command cp -R $GLOBAL_INSTALLATION_DIRECTORY/commands.d .
@@ -149,7 +151,7 @@ SUCCESS  The new version has been released on GitHub.
 🙈 mocked exe::invoke command rm -f commands.d/self-release.sh
 🙈 mocked exe::invoke command tar -czvf valet.tar.gz showcase.d commands.d libraries.d extras valet valet.cmd valet.ps1 version
 INFO     Uploading the artifact ⌜valet.tar.gz⌝ to ⌜https://uploads.github.com/repos/jcaillon/valet/releases/xxxx/assets⌝.
-🙈 mocked curl::request https://uploads.github.com/repos/jcaillon/valet/releases/xxxx/assets?name=valet.tar.gz -X POST -H Authorization: token token -H Content-Type: application/tar+gzip --data-binary @valet.tar.gz --- failOnError=true
+🙈 mocked curl::request https://uploads.github.com/repos/jcaillon/valet/releases/xxxx/assets?name=valet.tar.gz -X POST -H Authorization: token token -H Content-Type: application/tar+gzip --data-binary @valet.tar.gz
 INFO     The current version of valet is: 1.2.3.
 🙈 mocked fs::writeToFile $GLOBAL_INSTALLATION_DIRECTORY/version newVersion
 INFO     The bumped version of valet is: 1.3.0.

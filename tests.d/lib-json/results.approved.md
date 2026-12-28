@@ -536,3 +536,53 @@ REPLY_MAP2=(
 )
 ```
 
+### Testing json::escapeToQuotedString
+
+❯ `escapeJsonString ''`
+
+Returned variables:
+
+```text
+REPLY='""'
+```
+
+❯ `escapeJsonString ordinary\ text\ /\ with\ spaces`
+
+Returned variables:
+
+```text
+REPLY='"ordinary text / with spaces"'
+```
+
+❯ `escapeJsonString say\ \"hello\"\ \\\ world`
+
+Returned variables:
+
+```text
+REPLY='"say \"hello\" \\ world"'
+```
+
+❯ `escapeJsonString \\n\ \\u000a\ \\\"`
+
+Returned variables:
+
+```text
+REPLY='"\\n \\u000a \\\""'
+```
+
+❯ `escapeJsonString $'\001\002\003\004\005\006\a\b\t\n\v\016\017\020\021\022\023\024\025\026\027\030\031\032\E\034\035\036\037\177'`
+
+Returned variables:
+
+```text
+REPLY='"\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u0009\u000a\u000b\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f"'
+```
+
+❯ `escapeJsonString $'before\t"middle\\\nend'`
+
+Returned variables:
+
+```text
+REPLY='"before\u0009\"middle\\\u000aend"'
+```
+

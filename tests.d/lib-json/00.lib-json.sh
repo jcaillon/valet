@@ -9,6 +9,7 @@ function main() {
   test_json::parseFile
   test_json::compare
   test_json::reset
+  test_json::escapeToQuotedString
 }
 
 function test_json::parseFile() {
@@ -72,6 +73,23 @@ function test_json::compare() {
 function test_json::reset() {
   test::title "Testing results are replaced between parses"
   test::func parseTwice
+}
+
+function test_json::escapeToQuotedString() {
+  test::title "Testing json::escapeToQuotedString"
+
+  test::func escapeJsonString ''
+  test::func escapeJsonString 'ordinary text / with spaces'
+  test::func escapeJsonString 'say "hello" \ world'
+  test::func escapeJsonString '\n \u000a \"'
+  test::func escapeJsonString $'\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f\x7f'
+  test::func escapeJsonString $'before\t\"middle\\\nend'
+}
+
+function escapeJsonString() {
+  local value="${1}"
+  json::escapeToQuotedString value
+  REPLY="${value}"
 }
 
 function stringifyReplyMaps() {

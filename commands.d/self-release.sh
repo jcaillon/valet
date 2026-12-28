@@ -244,7 +244,7 @@ function selfRelease::createRelease() {
       -H "Accept: application/vnd.github.v3+json" \
       -H "Content-type: application/json; charset=utf-8" \
       -d "${releasePayload}" \
-      --- failOnError=true acceptableCodes='201,422'
+      --- acceptableCodes='201,422'
 
     createdReleaseJson="${REPLY}"
 
@@ -287,8 +287,7 @@ function selfRelease::uploadArtifact() {
       -X POST \
       -H "Authorization: token ${githubReleaseToken:-}" \
       -H "Content-Type: application/tar+gzip" \
-      --data-binary "@${artifactPath}" \
-      --- failOnError=true
+      --data-binary "@${artifactPath}"
   fi
 
   command rm -f "${artifactPath}"

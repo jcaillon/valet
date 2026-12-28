@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+set -eu
+
+output=""
+headers=""
+method=GET
+url=""
+user=""
+authorization=""
+body=""
+data=""
+
+while (($#)); do
+  case "${1}" in
+  --output)
+    output="${2}"
+    shift 2
+    ;;
+  --dump-header)
+    headers="${2}"
+    shift 2
+    ;;
+  --write-out)
+    shift 2
+    ;;
+  -X)
+    method="${2}"
+    shift 2
+    ;;
+  -u)
+    user="${2}"
+    shift 2
+    ;;
+  -H)
+    if [[ ${2} == Authorization:* ]]; then
+      authorization="${2}"
+    fi
+    shift 2
+    ;;
+  --data-binary)
+    body="${2#@}"
+    shift 2
+    ;;
+  --data-urlencode)
+    data+="${2} "
+    shift 2
+    ;;
+  --silent | --show-error | --location | --get)
+    shift
+    ;;
+  https://*)
+    url="${1}"
+    shift
+    ;;
+  *)
+    printf 'Unexpected curl argument: %s\n' "${1}" >&2
+    exit 2
+    ;;
+  esac
+done
+
+: >"${output}"
+status=200
+extra=""
+if [[ ${url} == https://auth.example.test/token || ${url} == */oauth2/token ]]; then
+  if [[ ${MOCK_AUTH} == acr && ${method} == POST && ${data} == *refresh_token=secret* ]]; then
+    printf '{"access_token":"scoped-token"}' >"${output}"
+  elif [[ ${method} == GET && ${user} == user:secret ]]; then
+    if [[ ${MOCK_BAD_TOKEN:-} == true ]]; then
+      printf '{"token":"invalid\\ttoken"}' >"${output}"
+    else
+      printf '{"token":"scoped-token"}' >"${output}"
+    fi
+  else
+    status=401
+  fi
+elif [[ ${MOCK_AUTH} == basic && ${user} != AWS:secret ]]; then
+  status=401
+  extra='WWW-Authenticate: Basic realm="registry"'
+elif [[ ${MOCK_AUTH} != basic && ${authorization} != 'Authorization: Bearer scoped-token' ]]; then
+  status=401
+  if [[ ${MOCK_BAD_CHALLENGE:-} == true ]]; then
+    extra='WWW-Authenticate: Basic realm="registry"'
+  else
+    realm=https://auth.example.test/token
+    if [[ ${MOCK_AUTH} == acr ]]; then
+      realm="${url%%/v2/*}/oauth2/token"
+    fi
+    extra="WWW-Authenticate: Bearer realm=\"${realm}\",service=\"registry.example.test\""
+  fi
+elif [[ ${url} == */blobs/uploads/ && ${method} == POST ]]; then
+  status=202
+  extra="Location: ${url}upload-id?state=signed"
+elif [[ ${url} == */blobs/uploads/upload-id\?* && ${method} == PUT ]]; then
+  digest="${url##*digest=sha256:}"
+  cp "${body}" "${MOCK_REGISTRY_STATE}/blob-${digest}"
+  status=201
+elif [[ ${url} == */blobs/sha256:* && ${method} == GET ]]; then
+  digest="${url##*sha256:}"
+  if [[ ${MOCK_CORRUPT:-} == true ]]; then
+    printf corrupt >"${output}"
+  elif [[ -f ${MOCK_REGISTRY_STATE}/blob-${digest} ]]; then
+    cp "${MOCK_REGISTRY_STATE}/blob-${digest}" "${output}"
+  else
+    status=404
+  fi
+elif [[ ${url} == */manifests/* && ${method} == PUT ]]; then
+  cp "${body}" "${MOCK_REGISTRY_STATE}/manifest"
+  status=201
+elif [[ ${url} == */manifests/* && ${method} == GET ]]; then
+  if [[ ${MOCK_INDEX:-} == true ]]; then
+    printf '{"schemaVersion":2,"manifests":[]}' >"${output}"
+  elif [[ ${MOCK_BAD_SIZE:-} == true ]]; then
+    printf '{"schemaVersion":2,"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"bad"}]}' >"${output}"
+  elif [[ ${MOCK_CORRUPT:-} == true ]]; then
+    printf '{"schemaVersion":2,"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824","size":5}]}' >"${output}"
+  elif [[ -f ${MOCK_REGISTRY_STATE}/manifest ]]; then
+    cp "${MOCK_REGISTRY_STATE}/manifest" "${output}"
+  else
+    status=404
+  fi
+else
+  status=404
+fi
+
+if [[ -n ${headers} ]]; then
+  printf 'HTTP/1.1 %s Mock\r\n%s\r\n\r\n' "${status}" "${extra}" >"${headers}"
+fi
+printf '%s' "${status}"

@@ -11,7 +11,7 @@ Already updated
 **Error output**:
 
 ```text
-🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest --- failOnError=true
+🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest
 INFO     The latest version of Valet found on GitHub is ⌜1.2.3⌝.
 INFO     The current local version ⌜2.2.3⌝ is higher or equal to the distant version ⌜1.2.3⌝.
 SUCCESS  You already have the latest version.
@@ -24,7 +24,7 @@ Cancel update
 **Error output**:
 
 ```text
-🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest --- failOnError=true
+🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest
 INFO     The latest version of Valet found on GitHub is ⌜1.2.3⌝.
 INFO     The install script will be fetched and executed from the url ⌜https://raw.githubusercontent.com/jcaillon/valet/v1.2.3/install.sh⌝.
    ╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -44,7 +44,7 @@ Do update
 **Error output**:
 
 ```text
-🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest --- failOnError=true
+🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest
 INFO     The latest version of Valet found on GitHub is ⌜1.2.3⌝.
 INFO     The install script will be fetched and executed from the url ⌜https://raw.githubusercontent.com/jcaillon/valet/v1.2.3/install.sh⌝.
    ╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -54,7 +54,7 @@ INFO     The install script will be fetched and executed from the url ⌜https:/
 1    (Y)ES         (N)O   19╭──────╮
 9│ Yes. 16├──░
 9╰──────╯
-🙈 mocked curl::download https://raw.githubusercontent.com/jcaillon/valet/v1.2.3/install.sh --- failOnError=true
+🙈 mocked curl::download https://raw.githubusercontent.com/jcaillon/valet/v1.2.3/install.sh
 INFO     Running the install script...
 This is a fake install script for testing purposes.
 SUCCESS  Valet has been updated from version ⌜0.2.3⌝ to version ⌜1.2.3⌝.
@@ -68,10 +68,10 @@ Unattended update
 **Error output**:
 
 ```text
-🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest --- failOnError=true
+🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest
 INFO     The latest version of Valet found on GitHub is ⌜1.2.3⌝.
 INFO     The install script will be fetched and executed from the url ⌜https://raw.githubusercontent.com/jcaillon/valet/v1.2.3/install.sh⌝.
-🙈 mocked curl::download https://raw.githubusercontent.com/jcaillon/valet/v1.2.3/install.sh --- failOnError=true
+🙈 mocked curl::download https://raw.githubusercontent.com/jcaillon/valet/v1.2.3/install.sh
 INFO     Running the install script...
 This is a fake install script for testing purposes.
 SUCCESS  Valet has been updated from version ⌜0.2.3⌝ to version ⌜1.2.3⌝.
@@ -87,7 +87,7 @@ Exited with code: `1`
 **Error output**:
 
 ```text
-🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest --- failOnError=true
+🙈 mocked curl::request https://api.github.com/repos/jcaillon/valet/releases/latest
 INFO     The latest version of Valet found on GitHub is ⌜1.2.3⌝.
 FAIL     Valet has been installed using git, so it cannot be updated using this command. Please update it manually by running ⌜git -C $GLOBAL_INSTALLATION_DIRECTORY fetch && git -C $GLOBAL_INSTALLATION_DIRECTORY checkout 1.2.3⌝.
 ```

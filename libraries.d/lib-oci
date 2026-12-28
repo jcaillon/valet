@@ -1,0 +1,580 @@
+#!/usr/bin/env bash
+# author: github.com/jcaillon
+# description: This script can be sourced by commands to provide convenient functions.
+
+# shellcheck source=lib-curl
+source curl
+# shellcheck source=lib-json
+source json
+# shellcheck source=lib-bash
+source bash
+# shellcheck source=lib-string
+source string
+# shellcheck source=lib-progress
+source progress
+# shellcheck source=lib-fs
+source fs
+
+# ## oci::registryLogin
+#
+# Login to the given OCI registry using the provided credentials.
+#
+# Credentials are kept in shell variables and may be exposed by trace logging.
+#
+# ECR expects the username "AWS" and an ECR login password. Google Artifact Registry
+# accepts the username "oauth2accesstoken" and a Google access token. Azure accepts
+# registry credentials or an ACR refresh token with the all-zero GUID username
+# "00000000-0000-0000-0000-000000000000".
+#
+# - $1: **registry** _as string_:
+#       The URL of the OCI registry to log in to.
+# - ${username} _as string_:
+#       The username for the OCI registry.
+# - ${password} _as string_:
+#       The password for the OCI registry.
+# - ${type} _as string_:
+#       The type of the OCI registry (dockerhub, github, gitlab, ecr, gar, acr, or generic).
+#       (defaults to detection from the hostname, falling back to generic).
+#
+# Returns:
+#
+# - ${REPLY}: The registry type determined or used for the login.
+#
+# ```bash
+# oci::registryLogin "ghcr.io" username="user" password="token"
+# ```
+function oci::registryLogin() {
+  local \
+    registry="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    username="" \
+    password="" \
+    type="" \
+    IFS=" "
+  shift 1
+  eval "local a= ${*@Q}"
+
+  declare -g \
+    OCI_LOGIN_REGISTRY="" \
+    OCI_LOGIN_USERNAME="" \
+    OCI_LOGIN_PASSWORD="" \
+    OCI_LOGIN_TYPE=""
+  declare -ga OCI_LOGIN_ARGS=()
+
+  registry="${registry%/}"
+  registry="${registry#https://}"
+  if [[ ! ${registry} =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]+)?$ ]]; then
+    core::fail "Invalid HTTPS registry hostname."
+  fi
+  registry="${registry,,}"
+
+  case "${registry}" in
+  docker.io | index.docker.io | registry-1.docker.io) registry="registry-1.docker.io"; type="${type:-dockerhub}" ;;
+  ghcr.io) type="${type:-github}" ;;
+  registry.gitlab.com) type="${type:-gitlab}" ;;
+  *.dkr.ecr.*.amazonaws.com | *.dkr.ecr.*.amazonaws.com.cn | public.ecr.aws) type="${type:-ecr}" ;;
+  *-docker.pkg.dev | *.gcr.io | gcr.io) type="${type:-gar}" ;;
+  *.azurecr.io | *.azurecr.cn | *.azurecr.us) type="${type:-acr}" ;;
+  *) type="${type:-generic}" ;;
+  esac
+
+  case "${type}" in dockerhub | github | gitlab | ecr | gar | acr | generic) ;; *) core::fail "Unsupported registry type ⌜${type}⌝." ;; esac
+
+  log::debug "Logging in to OCI registry ${registry@Q} with type ${type@Q}."
+
+  fs::createTempFile pathOnly=true
+  declare -g \
+    OCI_HEADERS="${REPLY}" \
+    OCI_LOGIN_REGISTRY="https://${registry}" \
+    OCI_LOGIN_USERNAME="${username}" \
+    OCI_LOGIN_PASSWORD="${password}" \
+    OCI_LOGIN_TYPE="${type}"
+
+  declare -ga OCI_LOGIN_ARGS=()
+  if [[ -n ${OCI_LOGIN_USERNAME} || -n ${OCI_LOGIN_PASSWORD} ]]; then
+    OCI_LOGIN_ARGS=(-u "${OCI_LOGIN_USERNAME}:${OCI_LOGIN_PASSWORD}")
+  fi
+
+  REPLY="${type}"
+}
+
+# ## oci::registryPushDirectory
+#
+# Push a local directory as a single layer to the OCI registry.
+# Symbolic links, hard links and special files are rejected.
+#
+# Will create a single layer manifest from the specified directory and upload it to the OCI registry.
+#
+# - $1: **directory** _as string_:
+#       The local directory to push to the OCI registry.
+# - $2: **image** _as string_:
+#       The OCI image to push to (repository:tag, without the registry domain).
+# - ${annotations} _as string_:
+#       Comma separated of key=value Annotations to attach to the pushed image manifest.
+#       (defaults to empty)
+#
+# Returns:
+#
+# - ${REPLY}: The digest of the pushed image.
+#
+# ```bash
+# oci::registryPushDirectory "path/to/directory" "my-namespace/my-image:tag"
+# echo "${REPLY}"
+# ```
+function oci::registryPushDirectory() {
+  local \
+    directory="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    image="${2?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    annotations="" \
+    IFS=" "
+  shift 2
+  eval "local a= ${*@Q}"
+
+  local REPLY2 REPLY_CODE
+
+  if [[ ! -d ${directory} ]]; then
+    core::fail "Directory does not exist."
+  fi
+
+  if [[ -z ${OCI_LOGIN_REGISTRY:-} ]]; then
+    core::fail "Call oci::registryLogin first."
+  fi
+
+  fs::createTempFile pathOnly=true
+  local \
+    layer="${REPLY}-layer.tar" \
+    config="${REPLY}-config.json" \
+    manifest="${REPLY}-manifest.json" \
+    output="${REPLY}"
+
+  oci_reference "${image}"
+  local \
+    repository="${REPLY}" \
+    reference="${REPLY2}"
+  log::debug "Preparing to push directory ${directory@Q} to repository ${repository@Q} with reference ${reference@Q}."
+
+  # prepare the layer blob
+  exe::invoke command tar -cf "${layer}" -C "${directory}" .
+  oci_validateArchive "${layer}" "${directory}"
+
+  # upload it
+  oci_registryUploadBlob "${layer}" "${repository}"
+  local \
+    layerDigest="${REPLY}" \
+    layerSize="${REPLY2}"
+  log::debug "Uploaded layer ${layer@Q} with digest ${layerDigest@Q} and size ${layerSize@Q}."
+
+  # upload the config blob
+  printf '{}' >"${config}"
+  oci_registryUploadBlob "${config}" "${repository}"
+  local \
+    configDigest="${REPLY}" \
+    configSize="${REPLY2}"
+
+  # prepare the manifest
+  local annotationJson="" annotation annotationValue
+  string::split annotations ','
+  for annotation in "${REPLY_ARRAY[@]}"; do
+    annotationValue="${annotation##*=}"
+    json::escapeToQuotedString annotationValue
+    annotationJson+="\"${annotation%%=*}\":${annotationValue},"
+  done
+
+  printf '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","artifactType":"application/vnd.oci.image.layer.v1.tar","config":{"mediaType":"application/vnd.oci.empty.v1+json","digest":"%s","size":%s},"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"%s","size":%s}],"annotations":{%s}}' "${configDigest}" "${configSize}" "${layerDigest}" "${layerSize}" "${annotationJson%,}" >"${manifest}"
+  oci_getFileDigest "${manifest}"
+  local manifestDigest="${REPLY}"
+  if [[ ${reference} == sha256:* && ${reference} != "${manifestDigest}" ]]; then
+    core::fail "Image digest does not match the manifest."
+  fi
+  if log::isDebugEnabled; then
+    log::debug "Prepared manifest ${manifest@Q} with digest ${manifestDigest@Q}."
+    log::saveFile "${manifest}" suffix="oci-manifest.json"
+  fi
+
+  # upload the manifest to the registry
+  oci_request "${OCI_LOGIN_REGISTRY}/v2/${repository}/manifests/${reference}" "repository:${repository}:pull,push" "${output}" 201 -X PUT -H 'Content-Type: application/vnd.oci.image.manifest.v1+json' --data-binary "@${manifest}"
+  REPLY="${manifestDigest}"
+}
+
+# ## oci::registryPull
+#
+# Pull an image from the OCI registry.
+#
+# Will list all the layers of the image and download them to the specified path.
+#
+# The resulting associative arrays will contain representations of the "layers" json array of the image manifest
+# as returned by the json::parseFile function:
+#
+# ```sh
+# REPLY_MAP['layers[0].mediaType']="application/vnd.oci.image.layer.v1.tar"
+# REPLY_MAP['layers[0].digest']="sha256:22af0898315a239117308d39acd80636326c4987510b0ec6848e58eb584ba82e"
+# REPLY_MAP['layers[0].size']="12345"
+# REPLY_MAP['layers[0].annotations.key']="value"
+# REPLY_MAP['layers[1].mediaType']="application/vnd.oci.image.layer.v1.tar"
+# REPLY_MAP['layers[1].digest']="sha256:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+# REPLY_MAP['layers[1].size']="6"
+# REPLY_MAP['layers[1].annotations.key2']="value2"
+# ```
+#
+# - $1: **image** _as string_:
+#       The OCI image to pull from the registry (repository:tag, without the registry domain).
+# - ${path} _as string_:
+#       The path where to save the downloaded layers of the image.
+#       (defaults to the current working directory)
+# - ${noUntar} _as string_:
+#       Whether to skip untarring the downloaded layers, in which case the .tar files will be kept as-is
+#       and named according to their digest (without the leading "sha256:") (i.e. <digest>.tar).
+#       (defaults to false)
+# - ${noOverride} _as string_:
+#       If true, layers will be extracted in separated sud directories, named after the layer digest.
+#       By default, all layers will be extracted in the current directory and files may be overwritten if they have the same name.
+#       (defaults to false)
+#
+# Returns:
+#
+# - ${REPLY}: The digest of the pulled image.
+# - ${REPLY_MAP}: an associative array representing the image manifest with each value of the JSON accessible in flattened nested dot notation.
+# - ${REPLY_MAP2}: an associative array representing the image manifest, containing the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+#
+# ```bash
+# oci::registryPull "my-registry/my-image:tag" path="${HOME}/oci" noUntar=false noOverride=false
+# echo "${REPLY}"
+# ```
+function oci::registryPull() {
+  local \
+    image="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    path="${PWD}" \
+    noUntar="false" \
+    noOverride="false" \
+    IFS=" "
+  shift 1
+  eval "local a= ${*@Q}"
+
+  local REPLY2 REPLY_CODE
+
+  if [[ -z ${OCI_LOGIN_REGISTRY:-} ]]; then
+    core::fail "Call oci::registryLogin first."
+  fi
+
+  fs::createDirectoryIfNeeded "${path}"
+  path="${REPLY}"
+
+  oci_reference "${image}"
+  local \
+    repository="${REPLY}" \
+    reference="${REPLY2}"
+  log::debug "Pulling image from repository: ${repository@Q} with reference: ${reference@Q}"
+
+  fs::createTempFile pathOnly=true
+  local manifest="${REPLY}"
+
+  oci_request "${OCI_LOGIN_REGISTRY}/v2/${repository}/manifests/${reference}" "repository:${repository}:pull" "${manifest}" 200 -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+
+  # check the manifest digest against the reference if it is a sha256 digest
+  oci_getFileDigest "${manifest}"
+  local manifestDigest="${REPLY}"
+  if [[ ${reference} == sha256:* && ${reference} != "${manifestDigest}" ]]; then
+    core::fail "Manifest digest mismatch expected ⌜${reference}⌝ got ⌜${manifestDigest}⌝."
+  fi
+
+  if log::isDebugEnabled; then
+    log::saveFile "${manifest}" suffix="pull-manifest.json"
+  fi
+
+  # parse the manifest JSON file
+  json::parseFile "${manifest}"
+  if [[ ${REPLY_MAP[schemaVersion]:-} != 2 ]]; then
+    core::fail "Unsupported image manifest schema version ⌜${REPLY_MAP[schemaVersion]:-}⌝."
+  fi
+  if [[ ! -v REPLY_MAP2[layers.length] ]]; then
+    core::fail "Unsupported image, no layers found."
+  fi
+
+  # loop on, each layer
+  local -i idx count="${REPLY_MAP2[layers.length]}"
+  local digest mediaType expectedSize actualDigest layer destination
+  for ((idx = 0; idx < count; idx++)); do
+    digest="${REPLY_MAP["layers[${idx}].digest"]:-}"
+    mediaType="${REPLY_MAP["layers[${idx}].mediaType"]:-}"
+    expectedSize="${REPLY_MAP["layers[${idx}].size"]:-}"
+
+    if [[ ! ${digest} =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      core::fail "Unsupported layer digest ⌜${digest}⌝."
+    fi
+    if [[ ! ${expectedSize} =~ ^[0-9]+$ ]]; then
+      core::fail "Invalid layer size ⌜${expectedSize}⌝."
+    fi
+    case "${mediaType}" in
+    application/vnd.oci.image.layer.v1.tar | application/vnd.oci.image.layer.v1.tar+gzip | application/vnd.docker.image.rootfs.diff.tar.gzip) ;;
+    *) core::fail "Unsupported layer media type ⌜${mediaType}⌝." ;;
+    esac
+
+    fs::createTempFile
+    layer="${REPLY}"
+    oci_request "${OCI_LOGIN_REGISTRY}/v2/${repository}/blobs/${digest}" "repository:${repository}:pull" "${layer}" 200
+    oci_getFileDigest "${layer}"
+    actualDigest="${REPLY}"
+    if [[ ${actualDigest} != "${digest}" ]]; then
+      core::fail "Layer digest mismatch, expected ⌜${digest}⌝ got ⌜${actualDigest}⌝."
+    fi
+    oci_getFileSize "${layer}"
+    if [[ ${REPLY} != "${expectedSize}" ]]; then
+      core::fail "Layer size mismatch, expected ⌜${expectedSize}⌝ got ⌜${REPLY}⌝."
+    fi
+
+    if [[ ${noUntar} == true ]]; then
+      exe::invoke command cp -f -- "${layer}" "${path}/${digest#sha256:}.tar"
+    else
+      destination="${path}"
+      if [[ ${noOverride} == true ]]; then
+        destination="${path}/${digest#sha256:}"
+      fi
+      if [[ -L ${destination} ]]; then
+        core::fail "Layer destination is a symbolic link: ⌜${destination}⌝."
+      fi
+      exe::invoke command mkdir -p -- "${destination}"
+      oci_validateArchive "${layer}" "${destination}"
+      exe::invoke command tar -xf "${layer}" -C "${destination}" --no-same-owner --no-same-permissions
+    fi
+  done
+
+  REPLY="${manifestDigest}"
+}
+
+# Upload a blob to the OCI registry.
+#
+# - $1: **path** _as string_:
+#       The path to the blob to upload to the OCI registry.
+# - $2: **repository** _as string_:
+#       The repository in which to upload the blob to in the OCI registry.
+#
+# Returns:
+#
+# - ${REPLY}: SHA-256 digest of the blob.
+# - ${REPLY2}: the size of the blob in bytes.
+#
+# ```bash
+# oci_registryUploadBlob "path/to/blob" "namespace/image"
+# echo "${REPLY}"
+# ```
+function oci_registryUploadBlob() {
+  local \
+    path="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    repository="${2?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}"
+
+  oci_getFileDigest "${path}"
+  local digest="${REPLY}"
+
+  fs::createTempFile pathOnly=true
+  local output="${REPLY}"
+
+  local base="${OCI_LOGIN_REGISTRY}/v2/${repository}/blobs/uploads/" location
+  oci_request "${base}" "repository:${repository}:pull,push" "${output}" 202 -X POST -H 'Content-Length: 0'
+  oci_extractHeader "${OCI_HEADERS}" location
+
+  # resolve the upload location URL returned by the registry
+  local location="${REPLY}"
+  if [[ -z ${location} ]]; then
+    core::fail "Registry did not return an upload location."
+  fi
+  case "${location}" in
+  https://*) ;;
+  //*) location="https:${location}" ;;
+  /*) location="${OCI_LOGIN_REGISTRY}${location}" ;;
+  \?*) location="${base}${location}" ;;
+  *) location="${base%/*}/${location}" ;;
+  esac
+  if [[ ${location} == *\?* ]]; then
+    location+="&digest=${digest}"
+  else
+    location+="?digest=${digest}"
+  fi
+
+  log::debug "Resolved upload location: ${location@Q}"
+
+  oci_request "${location}" "repository:${repository}:pull,push" "${output}" 201 -X PUT -H 'Content-Type: application/octet-stream' --data-binary "@${path}"
+
+  oci_getFileSize "${path}"
+  REPLY2="${REPLY}"
+  REPLY="${digest}"
+}
+
+# Perform a registry request, responding once to a bearer challenge.
+function oci_request() {
+  local \
+    url="${1}" \
+    scope="${2}" \
+    output="${3}" \
+    acceptableCodes="${4}"
+  shift 4
+
+  local REPLY2 REPLY3 REPLY_CODE
+
+  curl::download "${url}" "${OCI_LOGIN_ARGS[@]}" --dump-header "${OCI_HEADERS}" "$@" --- noFail=true output="${output}" acceptableCodes="${acceptableCodes},401"
+  local status="${REPLY3}"
+  if ((REPLY_CODE != 0)); then
+    core::fail "Registry request failed (HTTP ${status})."
+  fi
+  if [[ ${status} == 401 ]]; then
+    # authenticate and retry the request
+    oci_authenticate "${scope}"
+    curl::download "${url}" "${OCI_LOGIN_ARGS[@]}" --dump-header "${OCI_HEADERS}" "$@" --- noFail=true output="${output}" acceptableCodes="${acceptableCodes}"
+    status="${REPLY3}"
+    if ((REPLY_CODE != 0)); then
+      core::fail "Registry request failed after authentication (HTTP ${status})."
+    fi
+  elif [[ ,${acceptableCodes}, != *",${status},"* ]]; then
+    core::fail "Registry request failed (HTTP ${status})."
+  fi
+
+  REPLY="${output}"
+}
+
+# Extract the last matching HTTP response header, ignoring earlier redirects.
+function oci_extractHeader() {
+  local \
+    path="${1}" \
+    name="${2,,}"
+
+  local IFS=$'\n' line value=""
+  fs::readFile "${path}"
+  for line in ${REPLY//$'\r'/}; do
+    if [[ ${line,,} == "${name}:"* ]]; then
+      value="${line#*:}"
+      value="${value#"${value%%[![:space:]]*}"}"
+      break
+    fi
+  done
+  REPLY="${value}"
+}
+
+# Exchange a registry challenge for a repository-scoped token.
+function oci_authenticate() {
+  local \
+    scope="${1}"
+
+  local REPLY REPLY_CODE REPLY2 REPLY3
+  local -A REPLY_MAP=() REPLY_MAP2=()
+
+  oci_extractHeader "${OCI_HEADERS}" www-authenticate
+  local challenge="${REPLY}"
+  log::debug "Registry challenge: ${challenge@Q}"
+
+  if [[ ${challenge,,} != bearer\ * ]]; then
+    core::fail "Unsupported registry authentication challenge."
+  fi
+  if [[ ! ${challenge} =~ [Rr][Ee][Aa][Ll][Mm]=\"([^\"]+)\" ]]; then
+    core::fail "Registry challenge has no realm."
+  fi
+  local realm="${BASH_REMATCH[1]}"
+  if [[ ! ${realm} =~ ^https://[^/?#[:space:]@]+([/?][^#[:space:]]*)?$ ]]; then
+    core::fail "Invalid registry authentication realm."
+  fi
+  local service=""
+  if [[ ${challenge} =~ [Ss][Ee][Rr][Vv][Ii][Cc][Ee]=\"([^\"]+)\" ]]; then
+    service="${BASH_REMATCH[1]}"
+  fi
+  if [[ ${challenge} =~ [Ss][Cc][Oo][Pp][Ee]=\"([^\"]+)\" ]]; then
+    scope="${BASH_REMATCH[1]}"
+  fi
+
+  if [[ ${OCI_LOGIN_TYPE} == acr && ${OCI_LOGIN_USERNAME} == 00000000-0000-0000-0000-000000000000 ]]; then
+    # When ACR receives this special username, it bypasses standard service principal/admin lookup and validates the password directly as an ACR refresh token
+    curl::request "${realm}" -X POST --data-urlencode grant_type=refresh_token --data-urlencode "service=${service}" --data-urlencode "scope=${scope}" --data-urlencode "refresh_token=${OCI_LOGIN_PASSWORD}" --- acceptableCodes=200  failMessage="Failed to obtain a registry token."
+  else
+    local -a credentials=()
+    if [[ -n ${OCI_LOGIN_USERNAME} || -n ${OCI_LOGIN_PASSWORD} ]]; then
+      credentials=(-u "${OCI_LOGIN_USERNAME}:${OCI_LOGIN_PASSWORD}")
+    fi
+    curl::request "${realm}" --get "${credentials[@]}" --data-urlencode "service=${service}" --data-urlencode "scope=${scope}" --- acceptableCodes=200 failMessage="Failed to obtain a registry token."
+  fi
+  json::parseString REPLY
+  local token="${REPLY_MAP[token]:-${REPLY_MAP[access_token]:-}}"
+  if [[ -z ${token} || ${token} == *[[:cntrl:]]* ]]; then
+    core::fail "Registry token response is invalid."
+  fi
+  OCI_LOGIN_ARGS=(-H "Authorization: Bearer ${token}")
+
+  log::debug "Obtained the registry token successfully."
+}
+
+# Parse an image reference, returning the repository and tag or digest.
+function oci_reference() {
+  local \
+    image="${1}" \
+    repository reference
+
+  if [[ -z ${OCI_LOGIN_REGISTRY:-} ]]; then
+    core::fail "Call oci::registryLogin first."
+  fi
+
+  if [[ ${image} == *@* ]]; then
+    repository="${image%@*}"
+    reference="${image##*@}"
+    if [[ ! ${reference} =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      core::fail "Invalid image digest ${reference@Q}."
+    fi
+  elif [[ ${image} == *:* ]]; then
+    repository="${image%:*}"
+    reference="${image##*:}"
+    if [[ ! ${reference} =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
+      core::fail "Invalid image tag ${reference@Q}."
+    fi
+  else
+    repository="${image}"
+    reference=latest
+  fi
+
+  if [[ ${OCI_LOGIN_TYPE} == dockerhub && ${repository} != */* ]]; then
+    repository="library/${repository}"
+  fi
+
+  REPLY="${repository}"
+  REPLY2="${reference}"
+}
+
+# Get the SHA-256 digest of a file.
+function oci_getFileDigest() {
+  exe::invoke command sha256sum -- "${1}"
+  REPLY="${REPLY%% *}"
+  REPLY="sha256:${REPLY#\\}"
+}
+
+# Get the size of a file in bytes.
+function oci_getFileSize() {
+  exe::invoke command stat -c '%s' -- "${1}"
+  REPLY="${REPLY//[[:space:]]/}"
+}
+
+# Reject links, special files, traversal
+function oci_validateArchive() {
+  local \
+    archive="${1}" \
+    destination="${2}" \
+    line IFS=$'\n'
+
+  local REPLY REPLY2 REPLY_CODE
+
+  # check archive for links and special files
+  exe::invoke command tar -tvf "${archive}" --quoting-style=escape
+  for line in ${REPLY}; do
+    if [[ -n ${line} && ${line:0:1} != [-d] ]]; then
+      local tarOutput="${REPLY}"
+      log::saveFileString tarOutput suffix="tar-output.txt"
+      core::fail "Archive ⌜${archive}⌝ contains a link or special file: ⌜${line}⌝."
+    fi
+  done
+
+  # check archive for unsafe paths
+  exe::invoke command tar -tf "${archive}" --quoting-style=escape
+  for line in ${REPLY}; do
+    if [[ -z ${line} ]]; then
+      continue
+    fi
+    if [[ ${line} == /* || ${line} == *\\* || /${line}/ == */../* ]]; then
+      local tarOutput="${REPLY}"
+      log::saveFileString tarOutput suffix="tar-output2.txt"
+      core::fail "Archive ⌜${archive}⌝ contains an unsafe path: ⌜${line}⌝."
+    fi
+  done
+}
+
