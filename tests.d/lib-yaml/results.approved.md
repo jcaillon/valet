@@ -829,6 +829,11 @@ REPLY_MAP2=(
   "description": "Privacy-first developer toolbox",
   "metadata": null,
   "name": "ToolBox",
+  "other": "line1
+  \nline2\tunicode\"':
+
+  \u2764
+  ",
   "tools": [
     "JSON Formatter",
     "Base64",
@@ -882,6 +887,9 @@ REPLY_MAP=(
 ['description']='Privacy-first developer toolbox'
 ['metadata']='null'
 ['name']='ToolBox'
+['other']='line1 
+line2	unicode"'"'"':
+❤ '
 ['tools[0]']='JSON Formatter'
 ['tools[1]']='Base64'
 ['tools[2]']='QR Code'
@@ -1862,7 +1870,7 @@ Exited with code: `1`
 **Error output**:
 
 ```text
-FAIL     Error parsing YAML file ⌜resources/ko/mix-array-key.yaml⌝ at line 3: invalid indentation (expected one of (0.3) but got 1)..
+FAIL     Error parsing the file ⌜resources/ko/mix-array-key.yaml⌝ at line 3: invalid indentation (expected one of (0.3) but got 1)..
 ```
 
 ### ✅ Testing yaml::parseFile with options

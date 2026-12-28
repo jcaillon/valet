@@ -155,7 +155,7 @@ function selfTest() {
     # replay the failed tests from the previous run (or run all tests if none failed)
     variable::deserialize user-data/failed-test-directories
     eval "${REPLY}"
-    if ((${#_TEST_FAILED_TEST_SUITE_DIRECTORIES[@]} > 0)); then
+    if [[ ${_TEST_FAILED_TEST_SUITE_FOR_CORE:-false} == "${core}" && ${#_TEST_FAILED_TEST_SUITE_DIRECTORIES[@]} -gt 0 ]]; then
       log::info "Replying ⌜${#_TEST_FAILED_TEST_SUITE_DIRECTORIES[@]}⌝ failed test suites from the previous run."
       selfTest_addTestSuitesFromArray _TEST_FAILED_TEST_SUITE_DIRECTORIES "${buildOutputDirectory}"
       _TEST_FAILED_TEST_SUITE_DIRECTORIES=()
@@ -220,7 +220,8 @@ function selfTest() {
   fi
 
   # record the failed tests so we can replay them later
-  variable::serialize user-data/failed-test-directories _TEST_FAILED_TEST_SUITE_DIRECTORIES
+  _TEST_FAILED_TEST_SUITE_FOR_CORE="${core}"
+  variable::serialize user-data/failed-test-directories _TEST_FAILED_TEST_SUITE_DIRECTORIES _TEST_FAILED_TEST_SUITE_FOR_CORE
 
   if ((${#_TEST_FAILED_TEST_SUITE_NAMES[@]} > 0)); then
     local failMessage

@@ -397,7 +397,10 @@ function yaml_parse() {
   local line indent keyName fullKey value firstChar isArrayItemStart=false keyIndentLevelsFlatten \
     multilineTrimEnd=true multiLinesCumulatedLf multilineSeparator='' multilineFinalSeparator='' \
     isKeyWithoutValue=false isJsonRootObject=0 anchorName='' inArrayIndent kvCallbackFunc="${onKeyValueFunction}" \
-    errorPrefix="Error parsing YAML file ⌜${path}⌝" docPrefix=""
+    errorPrefix="Error parsing the file ⌜${path}⌝" docPrefix=""
+  if [[ -n ${variableName:-} ]]; then
+    errorPrefix="Error parsing the content of ⌜${variableName}⌝"
+  fi
   local -i indentLevel=0 indentLevelIndex arrayIndex lineNumber=0 lastIndentLevel=0 arrayExtraIndentLevel \
     multiLineIndentLevel=-1 docNumber=0
   local -A aliases=()
@@ -407,7 +410,7 @@ function yaml_parse() {
   local -i arrayExtraIndentLevelResetValue=0
 
   # json
-  local jsonLine jsonTempString jsonCumulatedLf isJsonQuoteOpen jsonKeyName jsonPart jsonFullKey \
+  local jsonLine jsonTempString jsonCumulatedLf isJsonQuoteOpen isJsonDoubleQuote jsonKeyName jsonPart jsonFullKey \
     jsonLastString isJsonValueOpen=0 jsonCumulatedString jsonLastQuoteChar jsonValueTag isValueToSave
   local -a jsonKeyPaths jsonArrayIndexes jsonArrayHasValues jsonOpenChars
   local -i jsonDepth
@@ -878,6 +881,7 @@ function yaml_handleLine() {
     jsonLine="${value}"
     jsonCumulatedLf=""
     isJsonQuoteOpen=0
+    isJsonDoubleQuote=0
     jsonKeyName=""
     jsonLastString=""
     isJsonValueOpen=0
@@ -1191,6 +1195,12 @@ function yaml_jsonHandleString() {
     jsonPart="${jsonLine%%[\{\}\[\]\:\'\",#]*}"
 
     case "${jsonLine:${#jsonPart}}" in
+    \"*)
+      isJsonDoubleQuote=1
+      ;;&
+    \'*)
+      isJsonDoubleQuote=0
+      ;;&
     [\"\']*)
       if ((isJsonQuoteOpen == 0)); then
         if ((${#jsonLastString} > 0)); then
@@ -1212,6 +1222,11 @@ function yaml_jsonHandleString() {
       jsonTempString="${jsonTempString%%"${jsonLastQuoteChar}"*}"
       jsonLine="${jsonLine:${#jsonTempString}}"
       jsonLastString+="${jsonTempString//$'\a\a'/"${jsonLastQuoteChar}"}"
+
+      if ((isJsonDoubleQuote == 1)); then
+        # in a double quoted value, we also want to convert \n, \t, \uXXXX... to their actual value
+        eval "jsonLastString=$'${jsonLastString//\'/\\\'}'"
+      fi
 
       if ((${#jsonLine} > 0)); then
         isJsonQuoteOpen=0

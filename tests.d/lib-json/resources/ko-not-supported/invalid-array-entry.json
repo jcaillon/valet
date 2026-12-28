@@ -1,0 +1,6 @@
+{
+  "nested": [
+    {"value": 1},
+   "invalid": 2
+  ]
+}

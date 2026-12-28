@@ -11,6 +11,11 @@
   "description": "Privacy-first developer toolbox",
   "metadata": null,
   "name": "ToolBox",
+  "other": "line1
+  \nline2\tunicode\"':
+
+  \u2764
+  ",
   "tools": [
     "JSON Formatter",
     "Base64",

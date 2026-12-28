@@ -1,0 +1,15 @@
+{
+  "name": "example",
+  "stringBool": "true",
+  "escaped": "\nline2\tunicode\"':\u2764",
+  "active": true,
+  "count": 42,
+  "ratio": 1.5,
+  "nothing": null,
+  "nested": {
+    "key.with.dot": "dotted",
+    "key[bracket]": "bracketed",
+    "items": ["one", false, {"value": 3}],
+    "empty": []
+  }
+}

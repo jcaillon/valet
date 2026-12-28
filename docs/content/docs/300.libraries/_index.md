@@ -108,6 +108,7 @@ You can also browse the list of available libraries and their functions here;
   {{< card link="fs" icon="document" title="fs" subtitle="Manipulate the files and directories." >}}
   {{< card link="http" icon="cloud-download" title="http" subtitle="Naive http implementation." >}}
   {{< card link="interactive" icon="cursor-click" title="interactive" subtitle="Make your command interactive." >}}
+  {{< card link="json" icon="document-text" title="json" subtitle="Parse and manipulate JSON." >}}
   <!-- {{< card link="list" icon="clipboard-list" title="list" subtitle="Display lists with optional fuzzy filter." >}} -->
   {{< card link="log" icon="pencil-alt" title="log" subtitle="Logging functions." >}}
   {{< card link="math" icon="calculator" title="math" subtitle="Mathematical functions." >}}

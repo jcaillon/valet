@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# author: github.com/jcaillon
+# description: This script can be sourced by commands to provide convenient functions.
+
+# shellcheck source=lib-yaml
+source yaml
+
+# ## json::parseFile
+#
+# Parses a JSON file and outputs:
+#
+# - a bash associative array containing each value of the JSON accessible in flattened nested dot notation,
+# - a second associative array with the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+#
+# For example, if the JSON file contains:
+#
+# ```json
+# {
+#   "array": [
+#     true,
+#     1
+#   ],
+#   "nested": {
+#     "key": "value"
+#   }
+# }
+# ```
+#
+# The resulting associative arrays will have the following content:
+#
+# ```sh
+# REPLY_MAP['array[0]']="true"
+# REPLY_MAP['array[1]']="1"
+# REPLY_MAP['nested.key']="value"
+#
+# REPLY_MAP2['@.length']="1"
+# REPLY_MAP2['array.length']=2
+# REPLY_MAP2["array[0]"]='!!bool'
+# REPLY_MAP2["array[1]"]='!!int'
+# ```
+#
+# - The values are always stored as a string in REPLY_MAP.
+# - Use the corresponding tag (if any) in REPLY_MAP2 to convert the value to the correct type.
+# - Use [[ -v REPLY_MAP2[${key}] ]] to check if a key has a tag or not (if the value is a string, there will be no tag).
+# - The length of each array is stored in REPLY_MAP2["${key}.length"] to allow iterating over the array items.
+# - If a key contains a '.' or '[', it will be quoted in the resulting associative array.
+#
+# - $1: **file path** _as string_:
+#       The path to the JSON file to parse.
+# - ${noFail} _as bool_:
+#       (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+#       in case the parsing fails. By default, if the parsing fails, the script will exit.
+#       (defaults to false)
+# - ${onKeyValueFunction} _as string_:
+#       (optional) The name of a callback function to be called for each key/value parsed.
+#       The function will be called with the following arguments:
+#
+#       - $1: the full key of the value (e.g. `@[0].nested.key`)
+#
+#       The value of the corresponding key can be read using `REPLY_MAP["${1}"]` and
+#       the tag of the value can be read using `REPLY_MAP2["${1}"]`.
+#
+# Returns:
+#
+# - ${REPLY_MAP}: an associative array containing each value of the JSON accessible in flattened nested dot notation.
+# - ${REPLY_MAP2}: an associative array containing the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+# - ${REPLY_CODE}: (requires noFail=true)
+#     - 0 if the file was parsed successfully,
+#     - 1 if the file is not a valid JSON file.
+# - ${REPLY}: (requires noFail=true) the errors encountered during the parsing if any.
+#
+# ```bash
+# json::parseFile "file.json" noFail=true
+# declare -p REPLY_MAP
+# ```
+function json::parseFile() {
+  local \
+    path="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    noFail=false \
+    onKeyValueFunction=":" \
+    IFS=" "
+  shift 1
+  eval "local a= ${*@Q}"
+
+  # TODO: replace with a proper JSON parser
+  yaml::parseFile "${path}" noFail="${noFail}" onKeyValueFunction="${onKeyValueFunction}" prefixFirstDoc=false
+  unset -v "REPLY_MAP2[@.length]"
+}
+
+# ## json::parseString
+#
+# Parses a JSON string.
+# See @json::parseFile for more details.
+#
+# - $1: **variable name** _as string_:
+#       The name of the variable containing the JSON string to parse.
+# - ${noFail} _as bool_:
+#       (optional) A boolean to indicate wether or not the function should call core::fail (exit)
+#       in case the parsing fails. By default, if the parsing fails, the script will exit.
+#       (defaults to false)
+# - ${onKeyValueFunction} _as string_:
+#       (optional) The name of a callback function to be called for each key/value parsed.
+#       The function will be called with the following arguments:
+#
+#       - $1: the full key of the value (e.g. `@[0].nested.key`)
+#
+#       The value of the corresponding key can be read using `REPLY_MAP["${1}"]` and
+#       the tag of the value can be read using `REPLY_MAP2["${1}"]`.
+#
+# Returns:
+#
+# - ${REPLY_MAP}: an associative array containing each value of the JSON accessible in flattened nested dot notation.
+# - ${REPLY_MAP2}: an associative array containing the metadata of each node: tags (YAML type) of each non string values and length of arrays.
+# - ${REPLY_CODE}: (requires noFail=true)
+#     - 0 if the file was parsed successfully,
+#     - 1 if the file is not a valid JSON file.
+# - ${REPLY}: (requires noFail=true) the errors encountered during the parsing if any.
+#
+# ```bash
+# json::parseString "variableName" noFail=true
+# declare -p REPLY_MAP
+# ```
+function json::parseString() {
+  local \
+    variableName="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
+    noFail=false \
+    onKeyValueFunction=":" \
+    IFS=" "
+  shift 1
+  eval "local a= ${*@Q}"
+
+  # TODO: replace with a proper JSON parser
+  yaml::parseString "${variableName}" noFail="${noFail}" onKeyValueFunction="${onKeyValueFunction}"
+  unset -v "REPLY_MAP2[@.length]"
+}
