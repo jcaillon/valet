@@ -19,6 +19,11 @@ function main() {
   mkdir -p "${targetDirectory}/.git"
   printf "%s" "ref: refs/heads/main" >"${targetDirectory}/.git/HEAD"
 
+  targetDirectory="${VALET_CONFIG_EXTENSIONS_DIRECTORY}/extension-already-up-to-date-with-ok-setup"
+  mkdir -p "${targetDirectory}/.git"
+  printf "%s" "ref: refs/heads/main" >"${targetDirectory}/.git/HEAD"
+  echo 'log::warning "This is a setup script!"' >"${targetDirectory}/extension.setup.sh"
+
   targetDirectory="${VALET_CONFIG_EXTENSIONS_DIRECTORY}/extension-detached-head"
   mkdir -p "${targetDirectory}/.git"
   printf "%s" "xxxx" >"${targetDirectory}/.git/HEAD"
@@ -61,6 +66,9 @@ function main() {
 
   test::title "✅ Testing extensions unattended update"
   test::exec extensionsUpdate -n extension-to-update-with-ok-setup --unattended --skip-setup
+
+  test::title "✅ Testing extensions already updated, force setup"
+  test::exec extensionsUpdate -n extension-already-up-to-date-with-ok-setup --unattended --force-setup
 
   # fs::readFile "${VALET_CONFIG_EXTENSIONS_DIRECTORY}/repo-setup-ok-unattended/.git/.valet-setup-executed"
   # if [[ ${REPLY} != "abc1234" ]]; then

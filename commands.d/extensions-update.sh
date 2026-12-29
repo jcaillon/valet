@@ -35,6 +35,10 @@ options:
   description: |-
     Skip the execution of the `extension.setup.sh` scripts even when they exist.
   default: false
+- name: --force-setup
+  description: |-
+    Force the execution of the `extension.setup.sh` scripts even when the extension is already up-to-date.
+  default: false
 - name: --unattended
   description: |-
     Set to true to install without interactive confirmation.
@@ -74,63 +78,68 @@ function extensionsUpdate() {
   local -a names=() oldVersions=() newVersions=() setupStatuses=()
   local -i updatedCount=0
 
-  local name
+  local name updated status
   for extensionDirectory in "${REPLY_ARRAY[@]}"; do
     name="${extensionDirectory##*/}"
     names+=("${name}")
+    updated=false
+    status=""
 
     if [[ ! -f "${extensionDirectory}/.git/HEAD" ]]; then
       oldVersions+=("-")
       newVersions+=("-")
-      setupStatuses+=("${STYLE_COLOR_FADED}Can't update, not a git repo${STYLE_RESET}")
-      continue
-    fi
+      status="${STYLE_COLOR_FADED}Can't update, not a git repo"
 
-    # get old version
-    extensions::getVersion "${extensionDirectory}"
-    oldVersions+=("${REPLY:-"-"}")
-
-    # update
-    if extensionsUpdate_updateGitRepository "${extensionDirectory}" "${unattended:-}"; then
-      if [[ ${REPLY} != "true" ]]; then
-        newVersions+=("${oldVersions[-1]}")
-        setupStatuses+=("${STYLE_COLOR_SUCCESS}Already up-to-date${STYLE_RESET}")
-        continue
-      fi
-      updatedCount+=1
+    else
+      # get old version
       extensions::getVersion "${extensionDirectory}"
-      newVersions+=("${REPLY}")
-      if [[ -f ${extensionDirectory}/extension.setup.sh ]]; then
+      oldVersions+=("${REPLY:-"-"}")
 
-        # execute the setup script of the extension, if any
-        if [[ ${skipSetup:-} != "true" ]]; then
-          extensions::executeSetupScript "${extensionDirectory}" "${unattended}"
-          if ((REPLY_CODE != 0)); then
-            log::info "You can manually retry the setup by running the script ⌜${extensionDirectory}/extension.setup.sh⌝."
-            setupStatuses+=("${STYLE_COLOR_ERROR}Updated with setup errors${STYLE_RESET}")
-            continue
-          fi
+      # update
+      if extensionsUpdate_updateGitRepository "${extensionDirectory}" "${unattended:-}"; then
+        if [[ ${REPLY} != "true" ]]; then
+          newVersions+=("${oldVersions[-1]}")
+          status="${STYLE_COLOR_SUCCESS}Already up-to-date"
         else
-          log::info "Skipping the execution of the ⌜extension.setup.sh⌝ script."
-        fi
-
-        if extensions::isSetupExecuted "${extensionDirectory}"; then
-          setupStatuses+=("${STYLE_COLOR_SUCCESS}Updated and setup${STYLE_RESET}")
-        else
-          setupStatuses+=("${STYLE_COLOR_WARNING}Updated but not setup${STYLE_RESET}")
+          updated=true
+          updatedCount+=1
+          extensions::getVersion "${extensionDirectory}"
+          newVersions+=("${REPLY}")
+          status="${STYLE_COLOR_SUCCESS}Updated"
         fi
       else
-        setupStatuses+=("${STYLE_COLOR_SUCCESS}Updated${STYLE_RESET}")
+        if ((PIPESTATUS[0] == 2)); then
+          newVersions+=("${oldVersions[-1]}")
+          status="${STYLE_COLOR_WARNING}Update skipped"
+        else
+          newVersions+=("-")
+          status="${STYLE_COLOR_ERROR}Update errors"
+        fi
+      fi
+    fi
+
+    # execute setup script
+    if [[ -f ${extensionDirectory}/extension.setup.sh && (${updated} == "true" || ${forceSetup:-} == "true") ]]; then
+
+      # execute the setup script of the extension, if any
+      if [[ ${skipSetup:-} != "true" ]]; then
+        extensions::executeSetupScript "${extensionDirectory}" "${unattended}"
+        if ((REPLY_CODE != 0)); then
+          log::info "You can manually retry the setup by running the ⌜valet extensions update --name ${name} --force-setup⌝."
+          setupStatuses+=("${status}${STYLE_RESET}${STYLE_COLOR_ERROR} with setup errors${STYLE_RESET}")
+          continue
+        fi
+      else
+        log::info "Skipping the execution of the ⌜extension.setup.sh⌝ script."
+      fi
+
+      if extensions::isSetupExecuted "${extensionDirectory}"; then
+        setupStatuses+=("${status}${STYLE_RESET}${STYLE_COLOR_SUCCESS} with setup ok${STYLE_RESET}")
+      else
+        setupStatuses+=("${status}${STYLE_RESET}${STYLE_COLOR_WARNING} with setup skipped${STYLE_RESET}")
       fi
     else
-      if ((PIPESTATUS[0] == 2)); then
-        newVersions+=("${oldVersions[-1]}")
-        setupStatuses+=("${STYLE_COLOR_WARNING}Update skipped${STYLE_RESET}")
-        continue
-      fi
-      newVersions+=("-")
-      setupStatuses+=("${STYLE_COLOR_ERROR}Update errors${STYLE_RESET}")
-      continue
+      setupStatuses+=("${status}${STYLE_RESET}")
     fi
   done
 

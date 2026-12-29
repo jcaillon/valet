@@ -20,6 +20,7 @@ INFO     You do not have any extensions created or installed yet.
 
 ```text
 INFO     The extension extension-already-up-to-date is already up-to-date.
+INFO     The extension extension-already-up-to-date-with-ok-setup is already up-to-date.
 WARNING  The extension extension-detached-head with repository /tmp/valet.d/d1-2/extension-detached-head has a detached HEAD, could not update it (please check out a branch first).
 TRACE    Git had no standard output stream.
 TRACE    Git standard error stream:
@@ -51,7 +52,7 @@ INFO     Found setup script for the extension extension-to-update-with-fail-setu
 INFO     Executing the setup script.
 FAIL     Simulating a fail in the setup script.
 ERROR    The setup script for the extension ⌜extension-to-update-with-fail-setup⌝ failed.
-INFO     You can manually retry the setup by running the script ⌜/tmp/valet.d/d1-2/extension-to-update-with-fail-setup/extension.setup.sh⌝.
+INFO     You can manually retry the setup by running the ⌜valet extensions update --name extension-to-update-with-fail-setup --force-setup⌝.
    ╭───────────────────────────────────────────────────────────────────────────────────────────────────╮
 ░──┤ A new version is available for the extension extension-to-update-with-ok-setup: old1234..new1234. 104│
    │ Do you want to update the ⌜extension-to-update-with-ok-setup⌝ extension? 104│
@@ -122,12 +123,13 @@ SUCCESS  Updated 4 extensions:
 Extension name                                      │ Previous version │ New version │ Setup status                
 ────────────────────────────────────────────────────┼──────────────────┼─────────────┼─────────────────────────────
 extension-already-up-to-date                        │ old1234          │ old1234     │ Already up-to-date
+extension-already-up-to-date-with-ok-setup          │ old1234          │ old1234     │ Already up-to-date
 extension-detached-head                             │ old1234          │ -           │ Update errors
 extension-error-fetch                               │ old1234          │ -           │ Update errors
 extension-not-updatable                             │ -                │ -           │ Can't update, not a git repo
 extension-to-update-with-fail-setup                 │ 1.0.0            │ 1.1.0       │ Updated with setup errors
-extension-to-update-with-ok-setup                   │ 2.0.0            │ 2.1.0       │ Updated and setup
-extension-to-update-with-ok-setup-but-skipped-setup │ old1234          │ 2.1.0       │ Updated but not setup
+extension-to-update-with-ok-setup                   │ 2.0.0            │ 2.1.0       │ Updated with setup ok
+extension-to-update-with-ok-setup-but-skipped-setup │ old1234          │ 2.1.0       │ Updated with setup skipped
 extension-to-update-wo-setup                        │ old1234          │ old1234     │ Updated
 extension-to-update-wo-setup-skipped                │ old1234          │ old1234     │ Update skipped
 ```
@@ -146,8 +148,27 @@ INFO     The commands index does not exist ⌜/tmp/valet.valet.d/commands⌝.
 Now silently building it using ⌜valet self build⌝ command.
 SUCCESS  Updated 1 extensions:
 
-Extension name                    │ Previous version │ New version │ Setup status     
-──────────────────────────────────┼──────────────────┼─────────────┼──────────────────
-extension-to-update-with-ok-setup │ 2.1.0            │ 2.1.0       │ Updated and setup
+Extension name                    │ Previous version │ New version │ Setup status         
+──────────────────────────────────┼──────────────────┼─────────────┼──────────────────────
+extension-to-update-with-ok-setup │ 2.1.0            │ 2.1.0       │ Updated with setup ok
+```
+
+### ✅ Testing extensions already updated, force setup
+
+❯ `extensionsUpdate -n extension-already-up-to-date-with-ok-setup --unattended --force-setup`
+
+**Error output**:
+
+```text
+INFO     The extension extension-already-up-to-date-with-ok-setup is already up-to-date.
+INFO     Found setup script for the extension extension-already-up-to-date-with-ok-setup: ⌜/tmp/valet.d/d1-2/extension-already-up-to-date-with-ok-setup/extension.setup.sh⌝.
+INFO     Executing the setup script.
+WARNING  This is a setup script!
+SUCCESS  The setup script for the extension ⌜extension-already-up-to-date-with-ok-setup⌝ (version old1234) has been executed successfully.
+SUCCESS  Updated 0 extensions:
+
+Extension name                             │ Previous version │ New version │ Setup status                    
+───────────────────────────────────────────┼──────────────────┼─────────────┼─────────────────────────────────
+extension-already-up-to-date-with-ok-setup │ old1234          │ old1234     │ Already up-to-date with setup ok
 ```
 

@@ -22,6 +22,12 @@ description: |-
   This will source valet to be able to use its functions as if you were in a command script.
 
   You can optionally export all the functions if needed.
+
+  If you are inside a script (and not inside a shell prompt), you can alternatively use (this equivalent command):
+
+  ```bash
+  source "$(valet --source)"
+  ```
 options:
 - name: -a, --source-all-functions
   description: |-
