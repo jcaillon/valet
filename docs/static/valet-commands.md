@@ -1,6 +1,6 @@
 # Valet commands documentation
 
-> Documentation generated for the version 0.48.70 (2026-12-28).
+> Documentation generated for the version 0.49.17 (2026-12-29).
 
 ## valet bash bootstrap
 
@@ -485,6 +485,11 @@ valet extensions update [options]
   Skip the execution of the `extension.setup.sh` scripts even when they exist.
   This option can be set by exporting the variable VALET_SKIP_SETUP='true'.
 
+- `--force-setup`
+
+  Force the execution of the `extension.setup.sh` scripts even when the extension is already up-to-date.
+  This option can be set by exporting the variable VALET_FORCE_SETUP='true'.
+
 - `--unattended`
 
   Set to true to install without interactive confirmation.
@@ -783,6 +788,12 @@ eval "$(valet self source)"
 This will source valet to be able to use its functions as if you were in a command script.
 
 You can optionally export all the functions if needed.
+
+If you are inside a script (and not inside a shell prompt), you can alternatively use (this equivalent command):
+
+```bash
+source "$(valet --source)"
+```
 
 ### Usage
 
@@ -1356,4 +1367,4 @@ valet [options] [--] [commands...]
 
   Active **verbose** mode and run the command **a-command** with the sub command **and-sub-command**.
 
-> Documentation generated for the version 0.48.70 (2026-12-28).
+> Documentation generated for the version 0.49.17 (2026-12-29).

@@ -323,4 +323,4 @@ _OPTION_CONTINUE_IF_NOT_FOUND=false _OPTION_RETURN_CODE_IF_ALREADY_INCLUDED=2 so
 Parses a YAML.
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.48.70 (2026-12-28).
+> Documentation generated for the version 0.49.17 (2026-12-29).

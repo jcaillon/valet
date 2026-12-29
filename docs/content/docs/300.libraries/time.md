@@ -248,4 +248,4 @@ time::getTimerMicroseconds myTimer
 ```
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.48.70 (2026-12-28).
+> Documentation generated for the version 0.49.17 (2026-12-29).
