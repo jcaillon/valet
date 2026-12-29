@@ -51,7 +51,31 @@ Returned code: `1`
 Returned variables:
 
 ```text
-REPLY='x86_64'
+REPLY='amd64'
+```
+
+❯ `MACHTYPE=amd64-pc-msys system::getArchitecture`
+
+Returned variables:
+
+```text
+REPLY='amd64'
+```
+
+❯ `MACHTYPE=aarch64-pc-linux system::getArchitecture`
+
+Returned variables:
+
+```text
+REPLY='arm64'
+```
+
+❯ `MACHTYPE=arm64-macos system::getArchitecture`
+
+Returned variables:
+
+```text
+REPLY='arm64'
 ```
 
 ### ✅ Testing system::getOs

@@ -75,6 +75,9 @@ function test_system::getArchitecture() {
   test::title "✅ Testing system::getArchitecture"
 
   test::func MACHTYPE=x86_64-pc-msys system::getArchitecture
+  test::func MACHTYPE=amd64-pc-msys system::getArchitecture
+  test::func MACHTYPE=aarch64-pc-linux system::getArchitecture
+  test::func MACHTYPE=arm64-macos system::getArchitecture
 }
 
 function test_system::getOs() {

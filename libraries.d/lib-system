@@ -146,7 +146,17 @@ function system::isWindowsWithoutNativeSymlinks() {
 # local architecture="${REPLY}"
 # ```
 function system::getArchitecture() {
-  REPLY="${MACHTYPE%%-*}"
+  case "${MACHTYPE:-}" in
+  x86_64* | amd64*)
+    REPLY="amd64"
+    ;;
+  aarch64* | arm64*)
+    REPLY="arm64"
+    ;;
+  *)
+    REPLY="${MACHTYPE%%-*}"
+    ;;
+  esac
 }
 
 # ## system::getEnvVars
