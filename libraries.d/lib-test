@@ -131,9 +131,9 @@ function test::exit() {
 # This function is called by test::exec and test::exit to execute a command and
 # write the command and its output to the report file.
 #
-# - $1: **can exit** _as boolean_:
+# - $1: **can exit** _as bool_:
 #       Whether the command can call `exit`.
-# - $2: **print REPLY values** _as boolean_:
+# - $2: **print REPLY values** _as bool_:
 #       Whether the REPLY variable values should be printed in the report.
 #       (e.g. REPLY, REPLY2, REPLY_ARRAY...)
 # - $@: **command** _as string_:

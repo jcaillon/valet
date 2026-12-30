@@ -851,7 +851,7 @@ function string::join() {
 #
 # - $1: **string variable name** _as string_:
 #       The variable name that contains the string in which to expand variables.
-# - ${nonRecursive} _as boolean_:
+# - ${nonRecursive} _as bool_:
 #       (optional) Disable recursive expansion of nested variables, e.g. `${VAR1:-${VAR2-default}}`.
 #       (defaults to false)
 #

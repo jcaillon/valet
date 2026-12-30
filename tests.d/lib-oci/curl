@@ -11,6 +11,7 @@ accept=""
 body=""
 data=""
 scope=""
+insecure=false
 
 while (($#)); do
   case "${1}" in
@@ -53,6 +54,10 @@ while (($#)); do
     fi
     shift 2
     ;;
+  --insecure)
+    insecure=true
+    shift
+    ;;
   --silent | --show-error | --location | --get)
     shift
     ;;
@@ -66,6 +71,11 @@ while (($#)); do
     ;;
   esac
 done
+
+if [[ ${insecure} != "${MOCK_EXPECT_INSECURE:-false}" ]]; then
+  printf 'Unexpected --insecure setting for %s\n' "${url}" >&2
+  exit 2
+fi
 
 : >"${output}"
 status=200

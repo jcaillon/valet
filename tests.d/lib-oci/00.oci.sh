@@ -11,7 +11,9 @@ function main() {
   export MOCK_AUTH=bearer
 
   test_oci::registryLogin
+  test_oci::insecure
   test_oci::registryPushDirectory
+  test_oci::compression
   test_oci::registryPullDirectory
   test_oci::fetchManifest
 }
@@ -31,6 +33,32 @@ function test_oci::registryLogin() {
 
   test::exit oci::registryLogin http://invalid.example.test
   test::exit oci::registryLogin custom.example.test type=unknown
+}
+
+function test_oci::insecure() {
+  test::title "oci insecure connections"
+
+  fs::createTempDirectory
+  local input="${REPLY}"
+  printf 'insecure test\n' >"${input}/file.txt"
+  export MOCK_EXPECT_INSECURE=true
+
+  MOCK_AUTH=bearer
+  oci::registryLogin custom.example.test username=user password=secret insecure=true
+  oci::registryPushDirectory "${input}" team/image:test
+  oci::fetchManifest team/image:test
+  fs::createTempDirectory
+  oci::registryPullDirectory team/image:test path="${REPLY}"
+
+  MOCK_AUTH=acr
+  oci::registryLogin sample.azurecr.io username=00000000-0000-0000-0000-000000000000 password=secret insecure=true
+  oci::registryPushDirectory "${input}" team/image:test
+  oci::fetchManifest team/image:test
+
+  unset MOCK_EXPECT_INSECURE
+  oci::registryLogin sample.azurecr.io username=00000000-0000-0000-0000-000000000000 password=secret
+  oci::fetchManifest team/image:test
+  test::markdown "Insecure flag reaches every request and is cleared by a secure login."
 }
 
 function test_oci::registryPushDirectory() {
@@ -63,7 +91,7 @@ function test_oci::registryPushDirectory() {
     esac
 
     oci::registryLogin "${registry}" username="${user}" password=secret
-    oci::registryPushDirectory "${input}" team/image:test 'annotations=org.test.key=value,other=quoted "value"'
+    oci::registryPushDirectory "${input}" team/image:test compression=tar 'annotations=org.test.key=value,other=quoted "value"'
     manifestDigest="${REPLY}"
     if [[ ! ${manifestDigest} =~ ^sha256:[0-9a-f]{64}$ ]]; then
       test::fail "Invalid manifest digest for ${type}."
@@ -81,8 +109,11 @@ function test_oci::registryPushDirectory() {
     if [[ ${REPLY_MAP[annotations.other]:-} != 'quoted "value"' ]]; then
       test::fail "Invalid annotation for ${type}."
     fi
-    if [[ ${REPLY_MAP[artifactType]:-} != application/vnd.oci.image.layer.v1.tar ]]; then
+    if [[ ${REPLY_MAP[artifactType]:-} != application/vnd.jcaillon.valet.directory.v1 ]]; then
       test::fail "Invalid artifact type for ${type}."
+    fi
+    if [[ ${REPLY_MAP[layers[0].mediaType]:-} != application/vnd.oci.image.layer.v1.tar ]]; then
+      test::fail "Invalid layer media type for ${type}."
     fi
     fs::readFile "${output}/file.txt"
     if [[ ${REPLY} != $'hello registry\n' ]]; then
@@ -93,6 +124,54 @@ function test_oci::registryPushDirectory() {
 
   # shellcheck disable=SC2016
   test::exit oci::registryPushDirectory '"${input}"' team/image:bad/tag
+}
+
+function test_oci::compression() {
+  test::title "oci layer compression"
+
+  MOCK_AUTH=bearer
+  oci::registryLogin custom.example.test username=user password=secret
+  fs::createTempDirectory
+  local input="${REPLY}"
+  printf 'compressed content\n' >"${input}/file.txt"
+
+  # shellcheck disable=SC2016
+  test::exit oci::registryPushDirectory '"${input}"' team/image:test compression=invalid
+
+  oci::registryPushDirectory "${input}" team/image:test compression=tar+gzip
+  local manifestDigest="${REPLY}"
+  fs::createTempDirectory
+  local output="${REPLY}"
+  oci::registryPullDirectory team/image:test path="${output}"
+  if [[ ${REPLY} != "${manifestDigest}" || ${REPLY_MAP[layers[0].mediaType]:-} != application/vnd.oci.image.layer.v1.tar+gzip ]]; then
+    test::fail "Compressed layer manifest is invalid."
+  fi
+  if [[ ${REPLY_MAP[artifactType]:-} != application/vnd.jcaillon.valet.directory.v1 ]]; then
+    test::fail "Invalid artifact type for compressed layer."
+  fi
+  local digest="${REPLY_MAP[layers[0].digest]}" size="${REPLY_MAP[layers[0].size]}"
+  fs::readFile "${output}/file.txt"
+  if [[ ${REPLY} != $'compressed content\n' ]]; then
+    test::fail "Compressed layer content does not match."
+  fi
+
+  oci::registryPullDirectory team/image:test path="${output}" noUntar=true
+  exe::invoke command gzip -t "${output}/${digest#sha256:}.tar"
+  oci::registryPullDirectory team/image:test path="${output}" noOverride=true
+  fs::readFile "${output}/${digest#sha256:}/file.txt"
+  if [[ ${REPLY} != $'compressed content\n' ]]; then
+    test::fail "Isolated compressed layer content does not match."
+  fi
+
+  printf '{"schemaVersion":2,"layers":[{"mediaType":"application/vnd.docker.image.rootfs.diff.tar.gzip","digest":"%s","size":%s}]}' "${digest}" "${size}" >"${MOCK_REGISTRY_STATE}/manifest"
+  fs::createTempDirectory
+  output="${REPLY}"
+  oci::registryPullDirectory team/image:test path="${output}"
+  fs::readFile "${output}/file.txt"
+  if [[ ${REPLY} != $'compressed content\n' ]]; then
+    test::fail "Docker compressed layer content does not match."
+  fi
+  test::markdown "Gzip layers can be pushed, extracted, isolated, or kept as archives."
 }
 
 function test_oci::registryPullDirectory() {
@@ -109,7 +188,7 @@ function test_oci::registryPullDirectory() {
   fs::createTempDirectory
   local output="${REPLY}"
   oci::registryPullDirectory team/image:test path="${output}"
-  if [[ ${REPLY} != "${manifestDigest}" || ${REPLY_MAP2[layers.length]:-} != 1 ]]; then
+  if [[ ${REPLY} != "${manifestDigest}" || ${REPLY_MAP2[layers.length]:-} != 1 || ${REPLY_MAP[layers[0].mediaType]:-} != application/vnd.oci.image.layer.v1.tar ]]; then
     test::fail "Pulled manifest does not match the pushed image."
   fi
   local layerDigest="${REPLY_MAP[layers[0].digest]}"

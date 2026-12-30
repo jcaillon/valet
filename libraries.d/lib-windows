@@ -264,7 +264,7 @@ function windows::endPs1Batch() {
 #       the path to link to (the original file)
 # - $2: **link path** _as string_:
 #       the path where to create the link
-# - ${hardlink} _as boolean_:
+# - ${hardlink} _as bool_:
 #       (optional) True to create a hard link, false to create a symbolic link
 #       (defaults to false)
 #

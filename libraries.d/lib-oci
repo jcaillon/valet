@@ -35,6 +35,9 @@ source fs
 # - ${type} _as string_:
 #       The type of the OCI registry (dockerhub, github, gitlab, ecr, gar, acr, or generic).
 #       (defaults to detection from the hostname, falling back to generic).
+# - ${insecure} _as bool_:
+#       Whether to disable TLS certificate verification for registry and authentication requests.
+#       (defaults to false).
 #
 # Returns:
 #
@@ -49,6 +52,7 @@ function oci::registryLogin() {
     username="" \
     password="" \
     type="" \
+    insecure=false \
     IFS=" "
   shift 1
   eval "local a= ${*@Q}"
@@ -81,6 +85,11 @@ function oci::registryLogin() {
 
   log::debug "Logging in to OCI registry ${registry@Q} with type ${type@Q}."
 
+  declare -ga OCI_CURL_ARGS=()
+  if [[ ${insecure} == true ]]; then
+    OCI_CURL_ARGS+=("--insecure")
+  fi
+
   fs::createTempFile pathOnly=true
   declare -g \
     OCI_HEADERS="${REPLY}" \
@@ -101,6 +110,7 @@ function oci::registryLogin() {
 # Symbolic links, hard links and special files are rejected.
 #
 # Will create a single layer manifest from the specified directory and upload it to the OCI registry.
+# The manifest artifact type is application/vnd.jcaillon.valet.directory.v1.
 #
 # - $1: **directory** _as string_:
 #       The local directory to push to the OCI registry.
@@ -109,6 +119,9 @@ function oci::registryLogin() {
 # - ${annotations} _as string_:
 #       Comma separated of key=value Annotations to attach to the pushed image manifest.
 #       (defaults to empty)
+# - ${compression} _as string_:
+#       Compression algorithm to use for the layer tarball, supports tar and tar+gzip.
+#       (defaults to tar)
 #
 # Returns:
 #
@@ -123,6 +136,7 @@ function oci::registryPushDirectory() {
     directory="${1?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
     image="${2?"The function ⌜${FUNCNAME:-?}⌝ requires more than $# arguments."}" \
     annotations="" \
+    compression="tar" \
     IFS=" "
   shift 2
   eval "local a= ${*@Q}"
@@ -132,6 +146,10 @@ function oci::registryPushDirectory() {
   if [[ ! -d ${directory} ]]; then
     core::fail "Directory does not exist."
   fi
+  case "${compression}" in
+  tar | tar+gzip) ;;
+  *) core::fail "Unsupported layer compression ⌜${compression}⌝." ;;
+  esac
 
   oci_prepareLoginArgs
 
@@ -149,7 +167,13 @@ function oci::registryPushDirectory() {
   log::debug "Preparing to push directory ${directory@Q} to repository ${repository@Q} with reference ${reference@Q}."
 
   # prepare the layer blob
-  exe::invoke command tar -cf "${layer}" -C "${directory}" .
+  local layerMediaType="application/vnd.oci.image.layer.v1.tar"
+  if [[ ${compression} == tar+gzip ]]; then
+    layerMediaType+="+gzip"
+    exe::invoke command tar -czf "${layer}" -C "${directory}" .
+  else
+    exe::invoke command tar -cf "${layer}" -C "${directory}" .
+  fi
   oci_validateArchive "${layer}" "${directory}"
 
   # upload it
@@ -175,7 +199,7 @@ function oci::registryPushDirectory() {
     annotationJson+="\"${annotation%%=*}\":${annotationValue},"
   done
 
-  printf '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","artifactType":"application/vnd.oci.image.layer.v1.tar","config":{"mediaType":"application/vnd.oci.empty.v1+json","digest":"%s","size":%s},"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"%s","size":%s}],"annotations":{%s}}' "${configDigest}" "${configSize}" "${layerDigest}" "${layerSize}" "${annotationJson%,}" >"${manifest}"
+  printf '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","artifactType":"application/vnd.jcaillon.valet.directory.v1","config":{"mediaType":"application/vnd.oci.empty.v1+json","digest":"%s","size":%s},"layers":[{"mediaType":"%s","digest":"%s","size":%s}],"annotations":{%s}}' "${configDigest}" "${configSize}" "${layerMediaType}" "${layerDigest}" "${layerSize}" "${annotationJson%,}" >"${manifest}"
   oci_getFileDigest "${manifest}"
   local manifestDigest="${REPLY}"
   if [[ ${reference} == sha256:* && ${reference} != "${manifestDigest}" ]]; then
@@ -220,6 +244,7 @@ function oci::registryPushDirectory() {
 # - ${noUntar} _as string_:
 #       Whether to skip untarring the downloaded layers, in which case the .tar files will be kept as-is
 #       and named according to their digest (without the leading "sha256:") (i.e. <digest>.tar).
+#       Gzip-compressed layers retain their compression and also use the .tar extension.
 #       (defaults to false)
 # - ${noOverride} _as string_:
 #       If true, layers will be extracted in separated sud directories, named after the layer digest.
@@ -321,7 +346,7 @@ function oci::registryPullDirectory() {
     fi
 
     if [[ ${noUntar} == true ]]; then
-      exe::invoke command cp -f -- "${layer}" "${path}/${digest#sha256:}.tar"
+      exe::invoke command mv -f -- "${layer}" "${path}/${digest#sha256:}.tar"
     else
       destination="${path}"
       if [[ ${noOverride} == true ]]; then
@@ -462,7 +487,7 @@ function oci_request() {
 
   local REPLY3 REPLY_CODE
 
-  curl::download "${url}" "${OCI_LOGIN_ARGS[@]}" --dump-header "${OCI_HEADERS}" "$@" --- noFail=true output="${output}" acceptableCodes="${acceptableCodes},401"
+  curl::download "${url}" "${OCI_CURL_ARGS[@]}" "${OCI_LOGIN_ARGS[@]}" --dump-header "${OCI_HEADERS}" "$@" --- noFail=true output="${output}" acceptableCodes="${acceptableCodes},401"
   local status="${REPLY3}"
   if ((REPLY_CODE != 0)); then
     core::fail "Registry request failed (HTTP ${status})."
@@ -470,7 +495,7 @@ function oci_request() {
   if [[ ${status} == 401 ]]; then
     # authenticate and retry the request
     oci_authenticate "${scope}"
-    curl::download "${url}" "${OCI_LOGIN_ARGS[@]}" --dump-header "${OCI_HEADERS}" "$@" --- noFail=true output="${output}" acceptableCodes="${acceptableCodes}"
+    curl::download "${url}" "${OCI_CURL_ARGS[@]}" "${OCI_LOGIN_ARGS[@]}" --dump-header "${OCI_HEADERS}" "$@" --- noFail=true output="${output}" acceptableCodes="${acceptableCodes}"
     status="${REPLY3}"
     if ((REPLY_CODE != 0)); then
       core::fail "Registry request failed after authentication (HTTP ${status})."
@@ -534,13 +559,13 @@ function oci_authenticate() {
 
   if [[ ${OCI_LOGIN_TYPE} == acr && ${OCI_LOGIN_USERNAME} == 00000000-0000-0000-0000-000000000000 ]]; then
     # When ACR receives this special username, it bypasses standard service principal/admin lookup and validates the password directly as an ACR refresh token
-    curl::request "${realm}" -X POST --data-urlencode grant_type=refresh_token --data-urlencode "service=${service}" --data-urlencode "scope=${scope}" --data-urlencode "refresh_token=${OCI_LOGIN_PASSWORD}" --- acceptableCodes=200  failMessage="Failed to obtain a registry token."
+    curl::request "${realm}" "${OCI_CURL_ARGS[@]}" -X POST --data-urlencode grant_type=refresh_token --data-urlencode "service=${service}" --data-urlencode "scope=${scope}" --data-urlencode "refresh_token=${OCI_LOGIN_PASSWORD}" --- acceptableCodes=200  failMessage="Failed to obtain a registry token."
   else
     local -a credentials=()
     if [[ -n ${OCI_LOGIN_USERNAME} || -n ${OCI_LOGIN_PASSWORD} ]]; then
       credentials=(-u "${OCI_LOGIN_USERNAME}:${OCI_LOGIN_PASSWORD}")
     fi
-    curl::request "${realm}" --get "${credentials[@]}" --data-urlencode "service=${service}" --data-urlencode "scope=${scope}" --- acceptableCodes=200 failMessage="Failed to obtain a registry token."
+    curl::request "${realm}" "${OCI_CURL_ARGS[@]}" --get "${credentials[@]}" --data-urlencode "service=${service}" --data-urlencode "scope=${scope}" --- acceptableCodes=200 failMessage="Failed to obtain a registry token."
   fi
   json::parseString REPLY
   local token="${REPLY_MAP[token]:-${REPLY_MAP[access_token]:-}}"

@@ -8,6 +8,10 @@ export VALET_LOG_LEVEL="debug"
 source "$(valet --source)"
 include oci
 
+rm -rf "${HOME}/Downloads/oci"
+
 oci::registryLogin "${VALET_REGISTRY_URL}" username="${VALET_REGISTRY_USERNAME}" password="${VALET_REGISTRY_PASSWORD}"
-oci::registryPushDirectory "./extras" "jcaillon/jcaillon:latest"
-oci::registryPullDirectory "jcaillon/jcaillon:latest" path="${HOME}/Downloads/oci" noUntar=false noOverride=false
+oci::registryPushDirectory "./extras" "test-jcaillon/jcaillon:latest" compression="tar"
+oci::registryPullDirectory "test-jcaillon/jcaillon:latest" path="${HOME}/Downloads/oci" noUntar=false noOverride=false
+
+ls -alF "${HOME}/Downloads/oci"

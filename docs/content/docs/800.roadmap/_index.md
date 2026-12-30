@@ -31,6 +31,8 @@ Currently working on:
 
 Backlog:
 
+- add a certificate management library to trust certificates on any system
+- support XXX_FILE for environment variable based file input
 - implement a runInParallelBatches that groups up command into n batches and runs them.
 - rename `completedCallback` to `onCompletedFunction`
 - add test::run (that runs a valet command using parsmainArgs ? and myabe in a subshell ? see if we trigger the exit trap or not)

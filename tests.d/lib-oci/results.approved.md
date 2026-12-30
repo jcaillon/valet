@@ -96,6 +96,10 @@ Exited with code: `1`
 FAIL     Unsupported registry type ⌜unknown⌝.
 ```
 
+### oci insecure connections
+
+Insecure flag reaches every request and is cleared by a secure login.
+
 ### oci::registryPushDirectory
 
 ❯ `oci::registryPushDirectory /missing-directory team/image:test`
@@ -123,6 +127,20 @@ Exited with code: `1`
 ```text
 FAIL     Invalid image tag 'bad/tag'.
 ```
+
+### oci layer compression
+
+❯ `oci::registryPushDirectory "${input}" team/image:test compression=invalid`
+
+Exited with code: `1`
+
+**Error output**:
+
+```text
+FAIL     Unsupported layer compression ⌜invalid⌝.
+```
+
+Gzip layers can be pushed, extracted, isolated, or kept as archives.
 
 ### oci::registryPullDirectory
 
