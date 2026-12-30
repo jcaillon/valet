@@ -170,4 +170,4 @@ exe::invoke cat --- stdin="Hello World"
 > - On linux, you can use a tmpfs directory for massive gains over subshells.
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.49.17 (2026-12-29).
+> Documentation generated for the version 0.50.14 (2026-12-30).

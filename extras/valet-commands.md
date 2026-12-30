@@ -1,6 +1,6 @@
 # Valet commands documentation
 
-> Documentation generated for the version 0.49.17 (2026-12-29).
+> Documentation generated for the version 0.50.14 (2026-12-30).
 
 ## valet bash bootstrap
 
@@ -1145,6 +1145,10 @@ valet [options] [--] [commands...]
 
   Allows to switch on/off aws resources.
 
+- `backup-vps-data`
+
+  Backup VPS data.
+
 - `bash bootstrap`
 
   Returns a string that can be evaluated to bootstrap your bash session.
@@ -1367,4 +1371,4 @@ valet [options] [--] [commands...]
 
   Active **verbose** mode and run the command **a-command** with the sub command **and-sub-command**.
 
-> Documentation generated for the version 0.49.17 (2026-12-29).
+> Documentation generated for the version 0.50.14 (2026-12-30).

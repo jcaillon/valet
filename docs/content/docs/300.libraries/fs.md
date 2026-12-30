@@ -99,13 +99,13 @@ Inputs:
 
   the path where to create the link
 
-- `${hardlink}` _as boolean_:
+- `${hardlink}` _as bool_:
 
   (optional) True to create a hard link, false to create a symbolic link
 
   (defaults to false)
 
-- `${force}` _as boolean_:
+- `${force}` _as bool_:
 
   (optional) True to overwrite the link or file if it already exists.
   Otherwise, the function will fail on an existing link.
@@ -379,7 +379,7 @@ Inputs:
 
   the path where to create the link
 
-- `${hardlink}` _as boolean_:
+- `${hardlink}` _as bool_:
 
   (optional) True to create a hard link, false to create a symbolic link
 
@@ -621,4 +621,4 @@ fs::tail myFile 10
 > #TODO: use mapfile quantum to not have to read the whole file in a single go.
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.49.17 (2026-12-29).
+> Documentation generated for the version 0.50.14 (2026-12-30).

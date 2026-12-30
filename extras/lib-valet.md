@@ -1,6 +1,6 @@
 # Valet functions documentation
 
-> Documentation generated for the version 0.49.17 (2026-12-29).
+> Documentation generated for the version 0.50.14 (2026-12-30).
 
 ## array::appendIfNotPresent
 
@@ -1796,13 +1796,13 @@ Inputs:
 
   the path where to create the link
 
-- `${hardlink}` _as boolean_:
+- `${hardlink}` _as bool_:
 
   (optional) True to create a hard link, false to create a symbolic link
 
   (defaults to false)
 
-- `${force}` _as boolean_:
+- `${force}` _as bool_:
 
   (optional) True to overwrite the link or file if it already exists.
   Otherwise, the function will fail on an existing link.
@@ -2076,7 +2076,7 @@ Inputs:
 
   the path where to create the link
 
-- `${hardlink}` _as boolean_:
+- `${hardlink}` _as bool_:
 
   (optional) True to create a hard link, false to create a symbolic link
 
@@ -3239,6 +3239,12 @@ Inputs:
 
   (defaults to detection from the hostname, falling back to generic).
 
+- `${insecure}` _as bool_:
+
+  Whether to disable TLS certificate verification for registry and authentication requests.
+
+  (defaults to false).
+
 Returns:
 
 - `${REPLY}`: The registry type determined or used for the login.
@@ -3286,6 +3292,7 @@ Inputs:
 
   Whether to skip untarring the downloaded layers, in which case the .tar files will be kept as-is
   and named according to their digest (without the leading "sha256:") (i.e. <digest>.tar).
+  Gzip-compressed layers retain their compression and also use the .tar extension.
 
   (defaults to false)
 
@@ -3315,6 +3322,7 @@ Push a local directory as a single layer to the OCI registry.
 Symbolic links, hard links and special files are rejected.
 
 Will create a single layer manifest from the specified directory and upload it to the OCI registry.
+The manifest artifact type is application/vnd.jcaillon.valet.directory.v1.
 
 Inputs:
 
@@ -3331,6 +3339,12 @@ Inputs:
   Comma separated of key=value Annotations to attach to the pushed image manifest.
 
   (defaults to empty)
+
+- `${compression}` _as string_:
+
+  Compression algorithm to use for the layer tarball, supports tar and tar+gzip.
+
+  (defaults to tar)
 
 Returns:
 
@@ -3871,7 +3885,7 @@ Inputs:
 
   The variable name that contains the string in which to expand variables.
 
-- `${nonRecursive}` _as boolean_:
+- `${nonRecursive}` _as bool_:
 
   (optional) Disable recursive expansion of nested variables, e.g. `${VAR1:-${VAR2-default}}`.
 
@@ -6433,4 +6447,4 @@ Parses a YAML.
 
 
 
-> Documentation generated for the version 0.49.17 (2026-12-29).
+> Documentation generated for the version 0.50.14 (2026-12-30).

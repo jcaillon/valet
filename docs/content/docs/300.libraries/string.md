@@ -85,7 +85,7 @@ Inputs:
 
   The variable name that contains the string in which to expand variables.
 
-- `${nonRecursive}` _as boolean_:
+- `${nonRecursive}` _as bool_:
 
   (optional) Disable recursive expansion of nested variables, e.g. `${VAR1:-${VAR2-default}}`.
 
@@ -713,4 +713,4 @@ echo "${REPLY}"
 > - It considers escape sequence for text formatting and does not count them as visible characters.
 
 > [!IMPORTANT]
-> Documentation generated for the version 0.49.17 (2026-12-29).
+> Documentation generated for the version 0.50.14 (2026-12-30).
